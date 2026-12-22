@@ -1,24 +1,29 @@
 <!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ARREDA! • Jogo de estratégia</title>
-<link rel="stylesheet" href="estilo.css">
-<header><div class="logo">ARREDA<span>!</span></div><button id="help">Como jogar　?</button></header>
-<main><section><div class="top"><div><small id="kind"></small><h1 id="title"></h1></div><div class="badge" id="counter"></div></div>
-<div id="table"><svg viewBox="-1 -1 9 9" id="board" aria-label="Tabuleiro"></svg></div>
-<div class="players"><div id="gray"><i></i><span></span></div><div id="orange"><i></i><span></span></div></div></section>
-<aside><div class="status"><small id="phase"></small><h2 id="status"></h2><div id="hint"></div></div>
-<div class="settings"><label>Tabuleiro<select id="map"><option>Quadrado</option><option>Catavento</option><option>Escadaria</option><option>Diamante</option><option>Diamante · Joia fixa</option><option>Diamante · 5 Joias</option><option selected>Diamante · Joia móvel</option></select></label>
+<link rel="stylesheet" href="estilo.css?v=3">
+<header><div class="logo">ARREDA<span>!</span></div><div><button id="exit" hidden>← Sair</button> <button id="help">Como jogar　?</button></div></header>
+<main id="menu"><section><small>Nova partida</small><h1>Escolha o tabuleiro</h1>
+<div id="maps"></div>
+<div id="variants"><label>Joias do Diamante<select id="variant"><option>Sem Joias</option><option>Uma fixa</option><option>Cinco fixas</option><option selected>Uma móvel</option></select></label></div>
+<p id="desc"></p></section>
+<aside class="settings"><h2>Como quer jogar?</h2><label hidden>Tabuleiro<select id="map"><option>Quadrado</option><option>Catavento</option><option>Escadaria</option><option>Diamante</option><option>Diamante · Joia fixa</option><option>Diamante · 5 Joias</option><option selected>Diamante · Joia móvel</option></select></label>
 <label>Modo de jogo<select id="mode"><option>Contra o bot</option><option>Duas pessoas aqui</option><option>Online por convite</option></select></label>
 <div id="options"><label>Dificuldade<select id="level"><option>Fácil</option><option selected>Médio</option><option>Difícil</option><option>Especialista</option></select></label>
 <label>Sua cor<select id="color"><option>Cinza</option><option>Laranja</option></select></label></div>
 <label class="check"><input id="quiet" type="checkbox"> Mostrar setas só ao passar ou tocar</label>
-<button id="start">Nova partida　↗</button><div id="net" hidden><p id="notice"></p><input readonly id="url" hidden><button id="copy" hidden>Copiar convite</button></div>
+<button id="start">Jogar agora　→</button></aside></main><main id="match" hidden><section><div class="top"><div><small id="kind"></small><h1 id="title"></h1></div><div class="meter" aria-live="polite"><strong id="counter"></strong><div id="repeat"></div><div id="dots"></div></div></div>
+<div id="table"><svg viewBox="-1 -1 9 9" id="board" aria-label="Tabuleiro"></svg></div>
+<div class="players"><div id="gray"><i></i><span></span></div><div id="orange"><i></i><span></span></div></div></section>
+<aside><div class="status"><small id="phase"></small><h2 id="status"></h2><div id="hint"></div></div>
+<div class="settings"><small>Marcador UAI</small><div id="tokens"></div><p id="lock"></p><div id="net"  hidden><p id="notice"></p><input readonly id="url" hidden><button id="copy" hidden>Copiar convite</button></div>
 </div></aside></main>
 <dialog id="rules"><button id="close">Fechar ×</button><h2>Como jogar</h2>
 <p>Cinza começa. Em cada turno, escolha uma ação.</p><p><b>Põe a Peça.</b> Toque em qualquer casa vazia. O UAI permanece no lugar.</p>
 <p><b>Arreda!</b> Use uma seta ao lado de uma ponta ocupada. A nova peça empurra as vizinhas até a primeira vaga. Se a fileira estiver cheia, a última peça volta à reserva de quem a colocou.</p>
-<p><b>UAI.</b> As setas riscadas bloqueiam os dois sentidos daquele eixo até outro Arreda. O empuxo perpendicular continua permitido. Os pequenos X nas pontas indicam entradas permanentemente fechadas.</p>
+<p><b>UAI.</b> O marcador bloqueia os dois sentidos daquele eixo até outro Arreda. O empuxo perpendicular continua permitido. Os pequenos X nas pontas indicam entradas permanentemente fechadas.</p>
 <p><b>Joias.</b> Contam para os dois jogadores. O empuxo salta as fixas. A móvel se desloca como uma peça. Quem a expulsar perde imediatamente.</p>
 <p><b>Vitória.</b> Complete uma linha, coluna ou diagonal inteira de pelo menos quatro casas. Se só o rival completar, ele vence. Se ambos completarem, vence quem arredou. A terceira ocorrência da mesma posição, turno e UAI dá empate.</p>
 <p><b>Online.</b> Crie um convite e mantenha a aba aberta. A primeira pessoa com o link entra como Laranja. A partida usa conexão direta entre navegadores via PeerJS. Algumas redes impedem a conexão. Ao sair, a sala é encerrada.</p></dialog>
-<script src="motor.js"></script><script src="jogo.js"></script></html>
+<script src="motor.js?v=3"></script><script src="jogo.js?v=3"></script></html>
+

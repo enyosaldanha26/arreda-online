@@ -7,6 +7,25 @@ function piece(v){
  return '<circle cy=".051" r=".365" fill="'+(v===1?'#132434':'#a33e10')+'"/><circle r=".365" fill="url(#p'+v+')"/><circle r=".305" fill="none" stroke="#ffffff38" stroke-width=".019"/>'+(v===1?'<circle r=".167" stroke="#e8e9df" fill="none" stroke-width=".05"/>':'<path fill="#fff8dc" d="M0 -.205L.186 0L0 .205L-.186 0Z"/>')
 }
 function group(p,content,attrs=''){return '<g transform="translate('+p.join(' ')+')" '+attrs+'>'+content+'</g>'}
+let token=0
+try{token=Number(localStorage.getItem('arreda-uai'))||0}catch{}
+function uai(which,angle=0){
+ const ink='#a53120'
+ const icons=[
+ '<path d="M-.09 -.28V.28M.09 -.28V.28" stroke="'+ink+'" stroke-width=".104" stroke-linecap="round"/>',
+ '<path d="M-.16 -.04V-.17A.16 .16 0 0 1 .16 -.17V-.04" fill="none" stroke="'+ink+'" stroke-width=".08"/><rect x="-.26" y="-.09" width=".52" height=".4" rx=".08" fill="'+ink+'"/><path d="M0 .05V.16" stroke="#fff4df" stroke-width=".075" stroke-linecap="round"/>',
+ '<path d="M-.4 -.11H.36L.23 -.23M.36 -.11L.23 .01M.4 .11H-.36L-.23 .23M-.36 .11L-.23 -.01" stroke="#193a3a" stroke-width=".065" fill="none"/><path d="M-.18 -.29L.18 .29M.18 -.29L-.18 .29" stroke="#fff5df" stroke-width=".15"/><path d="M-.18 -.29L.18 .29M.18 -.29L-.18 .29" stroke="'+ink+'" stroke-width=".09"/>']
+ return '<g pointer-events="none" transform="rotate('+(which===1?0:angle)+')">'+icons[which]+'</g>'
+}
+function tokenMenu(){
+ $('tokens').innerHTML=['Barras','Cadeado','Setas'].map((label,i)=>'<button aria-pressed="'+(i===token)+'" data-token="'+i+'"><svg viewBox="-.5 -.5 1 1">'+uai(i)+'</svg>'+label+'</button>').join('')
+}
+$('tokens').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return
+ token=+b.dataset.token;try{localStorage.setItem('arreda-uai',token)}catch{}
+ tokenMenu();if(!busy)render()
+}
+tokenMenu()
 function active(){return !busy&&!s.win&&!s.draw&&(mode===1||s.p===me&&(mode===0||ready))}
 function render(anim=false){
  const free=active(),moving=new Set(anim?s.steps.map(a=>a.to):[])
@@ -27,16 +46,27 @@ function render(anim=false){
  let {point,d}=margins[j],other=margins.find((a,k)=>k!==j&&a.point[0]===point[0]&&a.point[1]===point[1])
  return other?plus(point,minus(d,other.d).map(v=>v*.235)):point
  }
+ let lock='O primeiro Arreda ativa o bloqueio.'
  if(s.u>=0){
- let [a,b]=g.A[s.u*2+1].map(pos),d=minus(a,b)
- h+=group(place(s.u*2+1),'<g transform="rotate('+(d[0]?0:90)+') scale(.78)"><path d="M-.39 -.135H.39L.24 -.265M.39 -.135L.24 -.005M.39 .135H-.39L-.24 .265M-.39 .135L-.24 .005" fill="none" stroke="#203d45" stroke-width=".071"/><path d="M-.195 -.31L.195 .31M-.195 .31L.195 -.31" stroke="#fff6dd" stroke-width=".16"/><path d="M-.195 -.31L.195 .31M-.195 .31L.195 -.31" stroke="#c62827" stroke-width=".103"/></g>')
+ let [a,b]=g.A[s.u*2].map(pos),horizontal=a[1]===b[1]
+ lock=(horizontal?'Linha '+Math.ceil(a[1]):'Coluna '+String.fromCharCode(65+Math.floor(a[0])))+' bloqueada nas duas pontas.'
+ for(let j of [2*s.u,2*s.u+1]){
+ const pt=place(j),d=margins[j].d
+ // Ancore as barras na borda da casa, sem cobrir as setas vizinhas.
+ const anchor=token===0?minus(pos(g.A[j][0]),d.map(x=>.68*x)):pt
+ h+=group(anchor,uai(token,horizontal?0:90))
  }
+ }
+ $('lock').textContent=lock
  if(free)for(let m of entries){
  let [i,j]=g.A[~m],d=minus(pos(j),pos(i)),p=place(~m)
  h+=group(p,'<circle r=".334" fill="transparent"/><circle r=".289" fill="#fffdf8"/><path transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" d="M-.18 0H.15L.015 -.14M.15 0L.015 .14" stroke="#095448" stroke-width=".067" fill="none" stroke-linecap="round"/>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
  }
  board.innerHTML=h
  $('counter').textContent='Lance '+turn
+ const count=turn?(history.get(key(s))||0):0
+ $('repeat').textContent='Posição '+count+'/3'
+ $('dots').innerHTML=[1,2,3].map(n=>'<span class="'+(count>=n?'on':'')+'"></span>').join('')
  $('phase').textContent=s.win||s.draw?'Fim da partida':mode===2&&!ready?'Sala online':'Vez de jogar'
  $('status').textContent=s.win?names[s.win]+' venceu!':s.draw?'Empate':mode===2&&!ready?'Aguardando conexão':names[s.p]+(mode===0&&me!==s.p?' · Bot':mode!==1&&s.p===me?' · Você':'')
  $('hint').textContent=s.lost?'A Joia saiu do tabuleiro.':s.dual?'Alinhamento simultâneo. Quem arreda tem preferência!':s.win?'Fileira completa.':s.draw?'Terceira ocorrência da mesma posição.':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
@@ -77,7 +107,7 @@ function think(){
  setTimeout(()=>{
  if(id!==epoch)return
  let fallback=()=>done(bot(g,s,level,history))
- try{worker=new Worker('motor.js');worker.onmessage=e=>{worker.terminate();done(e.data)};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ try{worker=new Worker('motor.js?v=3');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
  },320)
 }
 function input(e){
@@ -104,12 +134,13 @@ function options(){
 }
 $('mode').onchange=options
 function start(room){
+ $('menu').hidden=true;$('match').hidden=$('exit').hidden=false;window.scrollTo(0,0)
  version++;peer?.destroy();peer=conn=null;mode=at('mode');type=at('map');level=at('level')+1;ready=false;me=mode===2?(room?2:1):at('color')+1
  $('net').hidden=mode!==2;$('copy').hidden=$('url').hidden=true
  if(!room)window.history.replaceState(null,'',location.pathname)
  setup();if(mode===2)online(room,version)
 }
-$('start').onclick=()=>{if(!turn||s.win||s.draw||confirm('Encerrar a partida atual?'))start()}
+$('start').onclick=()=>start()
 function note(t){$('notice').textContent=t}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('url').value);note('Convite copiado. Mantenha esta aba aberta.')}catch{$('url').select();note('Copie o link selecionado.')}}
 async function online(room,v){
@@ -148,5 +179,23 @@ async function online(room,v){
 }
 const room=new URLSearchParams(location.hash.slice(1)).get('sala')
 if(room)$('mode').selectedIndex=2
-options();start(room)
+function chooseMap(t){
+ $('map').selectedIndex=t;$('variants').hidden=t<3
+ if(t>=3)$('variant').selectedIndex=t-3
+ $('desc').textContent=['Quatro casas por lado. Complete uma linha, coluna ou diagonal.','As quatro pontas estendem duas linhas e duas colunas.','Cinco linhas de quatro casas, deslocadas em degraus.','As fileiras centrais exigem sete peças.','A Joia central vale para ambos. O empuxo salta a Joia.','Cinco Joias compartilhadas. Salte as Joias ao empurrar.','A Joia se move com o empuxo. Quem a expulsar perde.'][t]
+ $('maps').innerHTML=[0,1,2,3].map(i=>{
+ let m=mapa(i===3?3+at('variant'):i),chosen=Math.min(t,3)===i
+ return '<button data-map="'+i+'" aria-pressed="'+chosen+'"><svg viewBox="0 0 '+m.n+' '+(m.C.at(-1)[1]+1)+'">'+m.C.map(([x,y],k)=>group([x+.5,y+.5],'<rect x="-.44" y="-.44" width=".88" height=".88" rx=".12" fill="'+(chosen?'#fff3d8':'#cddbd1')+'"/>'+(m.initial.b[k]===3?piece(3):''))).join('')+'</svg><b>'+$('map').options[i].text+'</b><span>'+m.C.length+' casas</span></button>'
+ }).join('')
+}
+$('maps').onclick=e=>{let b=e.target.closest('button');if(b)chooseMap(+b.dataset.map===3?3+at('variant'):+b.dataset.map)}
+$('variant').onchange=()=>chooseMap(3+at('variant'))
+$('exit').onclick=()=>{
+ if((turn||ready)&&!s.win&&!s.draw&&!confirm('Sair da partida e voltar ao menu?'))return
+ epoch++;version++;worker?.terminate();peer?.destroy();conn=peer=null;ready=false;busy=false;turn=0
+ $('match').hidden=$('exit').hidden=true;$('menu').hidden=false
+ window.history.replaceState(null,'',location.pathname)
+ chooseMap(type);options();window.scrollTo(0,0)
+}
+options();chooseMap(at('map'));if(room)start(room)
 
