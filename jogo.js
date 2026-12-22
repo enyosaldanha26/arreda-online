@@ -21,13 +21,19 @@ function render(anim=false){
  h+=group(pos(i),'<rect x="-.48" y="-.48" width=".96" height=".96" rx=".12" fill="'+color+'" stroke="#c8bfa5" stroke-width=".018"/>'+(s.b[i]&&!moving.has(i)?piece(s.b[i]):''),hit?'class="hit" tabindex="0" role="button" aria-label="'+name+'" data-i="'+i+'"':'')
  if(nx===7&&(x===0||x===6||y===0||y===6))for(let side of [-.64,.64])h+=group(plus(pos(i),x===0||x===6?[0,side]:[side,0]),'<path d="M-.066 -.066L.066 .066M.066 -.066L-.066 .066" stroke="#b64427" stroke-width=".045" stroke-linecap="round"/>')
  })
+ // Duas entradas podem compartilhar o mesmo recuo na borda do Diamante.
+ const margins=g.A.map(([i,j])=>{let d=minus(pos(j),pos(i));return {point:minus(pos(i),d),d}})
+ function place(j){
+ let {point,d}=margins[j],other=margins.find((a,k)=>k!==j&&a.point[0]===point[0]&&a.point[1]===point[1])
+ return other?plus(point,minus(d,other.d).map(v=>v*.235)):point
+ }
  if(s.u>=0){
  let [a,b]=g.A[s.u*2+1].map(pos),d=minus(a,b)
- h+=group(plus(a,d),'<g transform="rotate('+(d[0]?0:90)+')"><path d="M-.39 -.135H.39L.24 -.265M.39 -.135L.24 -.005M.39 .135H-.39L-.24 .265M-.39 .135L-.24 .005" fill="none" stroke="#203d45" stroke-width=".071"/><path d="M-.195 -.31L.195 .31M-.195 .31L.195 -.31" stroke="#fff6dd" stroke-width=".16"/><path d="M-.195 -.31L.195 .31M-.195 .31L.195 -.31" stroke="#c62827" stroke-width=".103"/></g>')
+ h+=group(place(s.u*2+1),'<g transform="rotate('+(d[0]?0:90)+') scale(.78)"><path d="M-.39 -.135H.39L.24 -.265M.39 -.135L.24 -.005M.39 .135H-.39L-.24 .265M-.39 .135L-.24 .005" fill="none" stroke="#203d45" stroke-width=".071"/><path d="M-.195 -.31L.195 .31M-.195 .31L.195 -.31" stroke="#fff6dd" stroke-width=".16"/><path d="M-.195 -.31L.195 .31M-.195 .31L.195 -.31" stroke="#c62827" stroke-width=".103"/></g>')
  }
  if(free)for(let m of entries){
- let [i,j]=g.A[~m],d=minus(pos(j),pos(i)),p=minus(pos(i),d)
- h+=group(p,'<circle r=".43" fill="transparent"/><circle r=".31" fill="#fffdf8"/><path transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" d="M-.18 0H.15L.015 -.14M.15 0L.015 .14" stroke="#095448" stroke-width=".067" fill="none" stroke-linecap="round"/>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
+ let [i,j]=g.A[~m],d=minus(pos(j),pos(i)),p=place(~m)
+ h+=group(p,'<circle r=".334" fill="transparent"/><circle r=".289" fill="#fffdf8"/><path transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" d="M-.18 0H.15L.015 -.14M.15 0L.015 .14" stroke="#095448" stroke-width=".067" fill="none" stroke-linecap="round"/>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
  }
  board.innerHTML=h
  $('counter').textContent='Lance '+turn
@@ -76,7 +82,7 @@ function think(){
 }
 function input(e){
  let target=e.target.closest('.hit');if(!active()||!target)return
- if(target.dataset.m)return move(+target.dataset.m)
+ if(target.dataset.m){if($('quiet').checked&&e.pointerType==='touch'&&!target.classList.contains('hot'))return;return move(+target.dataset.m)}
  let i=+target.dataset.i
  if(!s.b[i])move(i);else {selected=selected===i?null:i;render()}
 }
