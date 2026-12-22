@@ -1,0 +1,146 @@
+'use strict'
+const $=id=>document.getElementById(id),board=$('board'),names=['','Cinza','Laranja'],at=id=>$(id).selectedIndex
+let g,s,mode,me,type,level,history,turn,epoch=0,busy,worker,peer,conn,ready,selected,guest,version=0
+const pos=i=>g.C[i].map(v=>v+.5),minus=(a,b)=>a.map((v,i)=>v-b[i]),plus=(a,b)=>a.map((v,i)=>v+b[i])
+function piece(v){
+ if(v===3)return '<path fill="#018779" stroke="#00584d" stroke-width=".024" d="M-.39 -.1L-.21 -.32H.21L.39 -.1L0 .36Z"/><path fill="none" stroke="#99f3cd" stroke-width=".03" d="M-.38 -.1H.38M-.21 -.32L0 .36L.21 -.32M-.14 -.1L0 -.32L.14 -.1"/>'
+ return '<circle cy=".051" r=".365" fill="'+(v===1?'#132434':'#a33e10')+'"/><circle r=".365" fill="url(#p'+v+')"/><circle r=".305" fill="none" stroke="#ffffff38" stroke-width=".019"/>'+(v===1?'<circle r=".167" stroke="#e8e9df" fill="none" stroke-width=".05"/>':'<path fill="#fff8dc" d="M0 -.205L.186 0L0 .205L-.186 0Z"/>')
+}
+function group(p,content,attrs=''){return '<g transform="translate('+p.join(' ')+')" '+attrs+'>'+content+'</g>'}
+function active(){return !busy&&!s.win&&!s.draw&&(mode===1||s.p===me&&(mode===0||ready))}
+function render(anim=false){
+ const free=active(),moving=new Set(anim?s.steps.map(a=>a.to):[])
+ let h='<defs><linearGradient id="p1" x2=".3" y2="1"><stop stop-color="#516276"/><stop offset="1" stop-color="#253743"/></linearGradient><linearGradient id="p2" x2=".3" y2="1"><stop stop-color="#ffa049"/><stop offset="1" stop-color="#ef5916"/></linearGradient></defs>'
+ const nx=g.n,ny=g.C.at(-1)[1]+1
+ board.setAttribute('viewBox','-1 -1 '+(nx+2)+' '+(ny+2))
+ const moves=legal(g,s),entries=moves.filter(m=>m<0)
+ g.C.forEach(([x,y],i)=>{
+ let color=!anim&&s.line?.includes(i)?'#89dbb5':selected===i?'#ffdc93':s.steps?.some(t=>t.to===i)?'#ffe9bc':'#fffcf2'
+ let hit=free&&(!s.b[i]||entries.some(m=>g.A[~m][0]===i))
+ let name=String.fromCharCode(65+x)+(y+1)
+ h+=group(pos(i),'<rect x="-.48" y="-.48" width=".96" height=".96" rx=".12" fill="'+color+'" stroke="#c8bfa5" stroke-width=".018"/>'+(s.b[i]&&!moving.has(i)?piece(s.b[i]):''),hit?'class="hit" tabindex="0" role="button" aria-label="'+name+'" data-i="'+i+'"':'')
+ if(nx===7&&(x===0||x===6||y===0||y===6))for(let side of [-.64,.64])h+=group(plus(pos(i),x===0||x===6?[0,side]:[side,0]),'<path d="M-.066 -.066L.066 .066M.066 -.066L-.066 .066" stroke="#b64427" stroke-width=".045" stroke-linecap="round"/>')
+ })
+ if(s.u>=0){
+ let [a,b]=g.A[s.u*2+1].map(pos),d=minus(a,b)
+ h+=group(plus(a,d),'<g transform="rotate('+(d[0]?0:90)+')"><path d="M-.39 -.135H.39L.24 -.265M.39 -.135L.24 -.005M.39 .135H-.39L-.24 .265M-.39 .135L-.24 .005" fill="none" stroke="#203d45" stroke-width=".071"/><path d="M-.195 -.31L.195 .31M-.195 .31L.195 -.31" stroke="#fff6dd" stroke-width=".16"/><path d="M-.195 -.31L.195 .31M-.195 .31L.195 -.31" stroke="#c62827" stroke-width=".103"/></g>')
+ }
+ if(free)for(let m of entries){
+ let [i,j]=g.A[~m],d=minus(pos(j),pos(i)),p=minus(pos(i),d)
+ h+=group(p,'<circle r=".43" fill="transparent"/><circle r=".31" fill="#fffdf8"/><path transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" d="M-.18 0H.15L.015 -.14M.15 0L.015 .14" stroke="#095448" stroke-width=".067" fill="none" stroke-linecap="round"/>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
+ }
+ board.innerHTML=h
+ $('counter').textContent='Lance '+turn
+ $('phase').textContent=s.win||s.draw?'Fim da partida':mode===2&&!ready?'Sala online':'Vez de jogar'
+ $('status').textContent=s.win?names[s.win]+' venceu!':s.draw?'Empate':mode===2&&!ready?'Aguardando conexão':names[s.p]+(mode===0&&me!==s.p?' · Bot':mode!==1&&s.p===me?' · Você':'')
+ $('hint').textContent=s.lost?'A Joia saiu do tabuleiro.':s.dual?'Alinhamento simultâneo. Quem arreda tem preferência!':s.win?'Fileira completa.':s.draw?'Terceira ocorrência da mesma posição.':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
+ for(let i of [1,2]){
+ let e=$(i===1?'gray':'orange');e.classList.toggle('active',!s.win&&!s.draw&&s.p===i)
+ e.querySelector('span').textContent=names[i]+' · '+([13,17,16,23,23,23,23][type]-s.b.filter(x=>x===i).length)+' na reserva'
+ }
+}
+async function move(m,remote=false){
+ if(busy||s.win||s.draw||!legal(g,s).includes(m))return
+ if(mode===2&&!remote)conn.send({m,turn})
+ let id=epoch;busy=true;selected=null;s=play(g,s,m,true);turn++
+ let k=key(s);history.set(k,(history.get(k)||0)+1);s.draw=!s.win&&history.get(k)>=3
+ render(true)
+ let dir=m<0?minus(pos(g.A[~m][1]),pos(g.A[~m][0])):[0,0]
+ let list=s.steps.map(({v,from,to})=>{
+ let a=from===-1?minus(pos(to),dir):pos(from),b=to===-1?plus(a,dir):pos(to)
+ let el=document.createElementNS(board.namespaceURI,'g');el.innerHTML=piece(v);board.append(el)
+ return {el,a,b,from,to}
+ })
+ let begin=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?1:m<0?430:175
+ function frame(now){
+ if(id!==epoch)return
+ let t=Math.min(1,Math.max(0,(now-begin)/duration)),f=t*t*(3-2*t)
+ for(let {el,a,b,from,to} of list){
+ let p=a.map((x,i)=>x+(b[i]-x)*f),jump=Math.hypot(...minus(a,b))>1.1?Math.sin(t*Math.PI):0
+ el.setAttribute('transform','translate('+p.join(' ')+') scale('+(m>=0?.6+.4*f:1+.19*jump)+')')
+ el.style.opacity=to===-1?1-t:from===-1?Math.min(1,4*t):1
+ }
+ if(t<1)return requestAnimationFrame(frame)
+ busy=false;render();think()
+ }
+ frame(begin)
+}
+function think(){
+ if(mode||s.p===me||s.win||s.draw)return
+ let id=epoch,args={g,s,lv:level,history},done=m=>{if(id===epoch)move(m)}
+ setTimeout(()=>{
+ if(id!==epoch)return
+ let fallback=()=>done(bot(g,s,level,history))
+ try{worker=new Worker('motor.js');worker.onmessage=e=>{worker.terminate();done(e.data)};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ },320)
+}
+function input(e){
+ let target=e.target.closest('.hit');if(!active()||!target)return
+ if(target.dataset.m)return move(+target.dataset.m)
+ let i=+target.dataset.i
+ if(!s.b[i])move(i);else {selected=selected===i?null:i;render()}
+}
+board.onclick=input
+board.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();input(e)}}
+board.onpointerover=e=>{let t=e.target.closest('.hit');if(!t)return;board.querySelectorAll('.entry').forEach(a=>a.classList.toggle('hot',a.dataset.tip===(t.dataset.i||t.dataset.tip)||+a.dataset.tip===selected))}
+board.onpointerleave=()=>board.querySelectorAll('.entry').forEach(a=>a.classList.toggle('hot',+a.dataset.tip===selected))
+$('quiet').onchange=()=>board.classList.toggle('quiet',$('quiet').checked)
+$('help').onclick=()=>$('rules').showModal();$('close').onclick=()=>$('rules').close()
+function setup(){
+ epoch++;worker?.terminate();busy=false;selected=null;g=mapa(type);s=g.initial;turn=0;history=new Map([[key(s),1]])
+ $('title').textContent=$('map').options[type].text
+ $('kind').textContent=mode===0?'Bot · '+$('level').options[level-1].text:mode===1?'Duas pessoas':'Partida online'
+ render();think()
+}
+function options(){
+ $('options').hidden=at('mode')!==0
+ $('start').textContent=at('mode')===2?'Criar sala e convite':'Nova partida　↗'
+}
+$('mode').onchange=options
+function start(room){
+ version++;peer?.destroy();peer=conn=null;mode=at('mode');type=at('map');level=at('level')+1;ready=false;me=mode===2?(room?2:1):at('color')+1
+ $('net').hidden=mode!==2;$('copy').hidden=$('url').hidden=true
+ if(!room)window.history.replaceState(null,'',location.pathname)
+ setup();if(mode===2)online(room,version)
+}
+$('start').onclick=()=>{if(!turn||s.win||s.draw||confirm('Encerrar a partida atual?'))start()}
+function note(t){$('notice').textContent=t}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('url').value);note('Convite copiado. Mantenha esta aba aberta.')}catch{$('url').select();note('Copie o link selecionado.')}}
+async function online(room,v){
+ note('Conectando à sala…')
+ if(!window.Peer)await new Promise(resolve=>{let a=document.createElement('script');a.src='peerjs.min.js';a.onload=a.onerror=resolve;document.head.append(a)})
+ if(v!==version)return
+ if(!window.Peer)return note('Não foi possível carregar o modo online.')
+ const host=!room
+ peer=new Peer()
+ function fail(){if(v!==version)return;ready=false;note('Sem conexão. Crie uma nova sala ou tente outra rede.');render()}
+ peer.on('error',fail)
+ function attach(ch){
+ if(v!==version||conn){ch.close();return}
+ conn=ch
+ ch.on('open',()=>{
+ if(v!==version)return
+ if(host){conn.send({type});joined()}
+ })
+ function joined(){ready=true;note('Conectado. Você joga de '+names[me]+'.');$('url').hidden=$('copy').hidden=true;render()}
+ ch.on('data',d=>{
+ if(v!==version||!d)return
+ if(!host&&!ready&&Number.isInteger(d.type)&&d.type>=0&&d.type<7){type=d.type;$('map').selectedIndex=type;setup();joined();return}
+ if(ready&&d.turn===turn&&s.p!==me&&Number.isInteger(d.m)){
+ let id=epoch;function receive(){if(epoch!==id||d.turn!==turn)return;if(busy)setTimeout(receive,50);else move(d.m,true)}receive()
+ }
+ })
+ ch.on('close',fail);ch.on('error',fail)
+ }
+ peer.on('connection',ch=>host?attach(ch):ch.close())
+ peer.on('open',id=>{
+ if(v!==version)return
+ if(!host)return attach(peer.connect(room,{reliable:true}))
+ $('url').value=location.href.split('#')[0]+'#sala='+id
+ $('url').hidden=$('copy').hidden=false;note(location.protocol==='file:'?'Link local. Para outro aparelho, abra a versão publicada.':'Compartilhe o convite e mantenha esta aba aberta. Você joga de Cinza.')
+ })
+}
+const room=new URLSearchParams(location.hash.slice(1)).get('sala')
+if(room)$('mode').selectedIndex=2
+options();start(room)
+
