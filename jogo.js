@@ -81,18 +81,28 @@ function render(anim=false){
  const count=s.seq?.count||0
  $('repeat').textContent='Pares '+count+'/3'
  $('dots').innerHTML=[1,2,3].map(n=>'<span class="'+(count>=n?'on':'')+'"></span>').join('')
- $('phase').textContent=s.win||s.draw?'Fim da partida':mode===2&&!ready?'Sala online':'Vez de jogar'
- $('status').textContent=s.win?names[s.win]+' venceu!':s.draw?'Empate':mode===2&&!ready?'Aguardando conexão':names[s.p]+(mode===0&&me!==s.p?' · Bot':mode!==1&&s.p===me?' · Você':'')
- $('hint').textContent=s.lost?'A Joia saiu do tabuleiro.':s.dual?'Alinhamento simultâneo. Quem arreda tem preferência!':s.win?'Fileira completa.':s.draw?'O mesmo par de empuxos ocorreu três vezes seguidas.':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
- if(s.win&&count===3)$('hint').textContent+=' A vitória prevalece sobre o empate por repetição.'
- if(series&&(s.win||s.draw)&&ended()){
-  const leader=score[1]===score[2]?0:score[1]>score[2]?1:2
-  $('phase').textContent=s.draw?'Partida empatada':names[s.win]+' venceu a partida'
-  $('status').textContent=leader?names[leader]+' venceu a série!':'Série empatada'
- }else if(series&&(s.win||s.draw))$('hint').textContent+=' '+names[3-starter]+' começa a próxima.'
- for(let i of [1,2]){
- let e=$(i===1?'gray':'orange');e.classList.toggle('active',!s.win&&!s.draw&&s.p===i)
- e.querySelector('span').textContent=names[i]+(mode===1?(me===i?' (J1)':' (J2)'):me===i?' (você)':'')+' · '+([13,17,16,23][type]-s.b.filter(x=>x===i).length)+' na reserva'
+ const over=!!(s.win||s.draw)
+ $('result').hidden=!over
+ if(over){
+  $('phase').textContent='Fim da partida'
+  $('status').textContent=s.win?names[s.win]+' venceu!':'Empate'
+  $('hint').textContent=s.dual?'Alinhamento simultâneo. Quem arreda tem preferência!':s.win?'Fileira completa.':'O mesmo par de empuxos ocorreu três vezes seguidas.'
+  if(s.win&&count===3)$('hint').textContent+=' A vitória prevalece sobre o empate por repetição.'
+  if(series&&ended()){
+   const leader=score[1]===score[2]?0:score[1]>score[2]?1:2
+   $('phase').textContent=s.draw?'Partida empatada':names[s.win]+' venceu a partida'
+   $('status').textContent=leader?names[leader]+' venceu a série!':'Série empatada'
+  }else if(series)$('hint').textContent+=' '+names[3-starter]+' começa a próxima.'
+ }
+ for(const i of [1,2]){
+  const e=$(i===1?'gray':'orange'), offline=mode===2&&!ready
+  const current=!over&&!offline&&i===(busy?3-s.p:s.p)
+  const role=mode===1?(me===i?'J1':'J2'):me===i?'Você':mode===0?'Bot':'Rival'
+  e.classList.toggle('active',current)
+  e.querySelector('h2').textContent=names[i]+' · '+role
+  e.querySelector('span').textContent=([13,17,16,23][type]-s.b.filter(x=>x===i).length)+' na reserva'
+  e.querySelector('small').textContent=over?(s.draw?'Empate':s.win===i?'Vitória':'Derrota'):offline?'Sem conexão':current?(busy?'Em movimento':'Vez de jogar'):'Aguardando'
+  e.querySelector('.tip').textContent=!current?'':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
  }
 }
 async function move(m,remote=false){
@@ -109,7 +119,7 @@ async function move(m,remote=false){
  let el=document.createElementNS(board.namespaceURI,'g');el.innerHTML=piece(v);board.append(el)
  return {el,a,b,from,to}
  })
- let begin=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?1:m<0?430:175
+ let begin=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?1:m<0?645:262.5
  function frame(now){
  if(id!==epoch)return
  let t=Math.min(1,Math.max(0,(now-begin)/duration)),f=t*t*(3-2*t)
@@ -126,11 +136,16 @@ async function move(m,remote=false){
 }
 function think(){
  if(mode||s.p===me||s.win||s.draw)return
- let id=epoch,args={g,s,lv:level},done=m=>{if(id===epoch)move(m)}
+ const id=epoch,args={g,s,lv:level},started=performance.now()
+ // Repete o tempo de espera e cálculo sem alterar a busca.
+ const done=m=>{
+  if(id!==epoch)return
+  setTimeout(()=>{if(id===epoch)move(m)},performance.now()-started)
+ }
  setTimeout(()=>{
  if(id!==epoch)return
  let fallback=()=>done(bot(g,s,level))
- try{worker=new Worker('motor.js?v=8');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ try{worker=new Worker('motor.js?v=9');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
  },320)
 }
 function input(e){
