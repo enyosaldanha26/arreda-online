@@ -7,25 +7,22 @@ function piece(v){
  return '<circle cy=".051" r=".365" fill="'+(v===1?'#132434':'#a33e10')+'"/><circle r=".365" fill="url(#p'+v+')"/><circle r=".305" fill="none" stroke="#ffffff38" stroke-width=".019"/>'+(v===1?'<circle r=".167" stroke="#e8e9df" fill="none" stroke-width=".05"/>':'<path fill="#fff8dc" d="M0 -.205L.186 0L0 .205L-.186 0Z"/>')
 }
 function group(p,content,attrs=''){return '<g transform="translate('+p.join(' ')+')" '+attrs+'>'+content+'</g>'}
-let token=0
-try{token=Number(localStorage.getItem('arreda-uai'))||0}catch{}
-function uai(which,angle=0){
- const ink='#a53120'
- const icons=[
- '<path d="M-.09 -.28V.28M.09 -.28V.28" stroke="'+ink+'" stroke-width=".104" stroke-linecap="round"/>',
- '<path d="M-.16 -.04V-.17A.16 .16 0 0 1 .16 -.17V-.04" fill="none" stroke="'+ink+'" stroke-width=".08"/><rect x="-.26" y="-.09" width=".52" height=".4" rx=".08" fill="'+ink+'"/><path d="M0 .05V.16" stroke="#fff4df" stroke-width=".075" stroke-linecap="round"/>',
- '<path d="M-.4 -.11H.36L.23 -.23M.36 -.11L.23 .01M.4 .11H-.36L-.23 .23M-.36 .11L-.23 -.01" stroke="#193a3a" stroke-width=".065" fill="none"/><path d="M-.18 -.29L.18 .29M.18 -.29L-.18 .29" stroke="#fff5df" stroke-width=".15"/><path d="M-.18 -.29L.18 .29M.18 -.29L-.18 .29" stroke="'+ink+'" stroke-width=".09"/>']
- return '<g pointer-events="none" transform="rotate('+(which===1?0:angle)+')">'+icons[which]+'</g>'
+function uai(angle){
+ return '<g pointer-events="none" transform="rotate('+angle+') scale(.75)"><path d="M-.09 -.28V.28M.09 -.28V.28" stroke="#a53120" stroke-width=".104" stroke-linecap="round"/></g>'
 }
-function tokenMenu(){
- $('tokens').innerHTML=['Barras','Cadeado','Setas'].map((label,i)=>'<button aria-pressed="'+(i===token)+'" data-token="'+i+'"><svg viewBox="-.5 -.5 1 1">'+uai(i)+'</svg>'+label+'</button>').join('')
+const again=$('again')
+let mine=false,theirs=false
+function offer(){
+ if(mode===2&&mine&&theirs){setup();return}
+ again.disabled=mode===2&&(!ready||mine)
+ again.textContent=mine?'Aguardando o adversário…':theirs?'Aceitar revanche':'Jogar novamente'
 }
-$('tokens').onclick=e=>{
- const b=e.target.closest('button');if(!b)return
- token=+b.dataset.token;try{localStorage.setItem('arreda-uai',token)}catch{}
- tokenMenu();if(!busy)render()
+again.onclick=()=>{
+ if(busy||!(s.win||s.draw))return
+ if(mode!==2){setup();return}
+ if(!ready||mine)return
+ mine=true;conn.send({again:true,turn});offer()
 }
-tokenMenu()
 function active(){return !busy&&!s.win&&!s.draw&&(mode===1||s.p===me&&(mode===0||ready))}
 function render(anim=false){
  const free=active(),moving=new Set(anim?s.steps.map(a=>a.to):[])
@@ -51,10 +48,10 @@ function render(anim=false){
  let [a,b]=g.A[s.u*2].map(pos),horizontal=a[1]===b[1]
  lock=(horizontal?'Linha '+Math.ceil(a[1]):'Coluna '+String.fromCharCode(65+Math.floor(a[0])))+' bloqueada nas duas pontas.'
  for(let j of [2*s.u,2*s.u+1]){
- const pt=place(j),d=margins[j].d
+ const d=margins[j].d
  // Ancore as barras na borda da casa, sem cobrir as setas vizinhas.
- const anchor=token===0?minus(pos(g.A[j][0]),d.map(x=>.68*x)):pt
- h+=group(anchor,uai(token,horizontal?0:90))
+ const anchor=minus(pos(g.A[j][0]),d.map(x=>.68*x))
+ h+=group(anchor,uai(horizontal?0:90))
  }
  }
  $('lock').textContent=lock
@@ -63,7 +60,7 @@ function render(anim=false){
  $('pair').textContent=!seq?.first&&seq?.first!==0?'Dois empuxos seguidos formam um par.':axis(seq.first)+' → '+(seq.pending!=null?'aguardando o outro empuxo':axis(seq.second))
  if(free)for(let m of entries){
  let [i,j]=g.A[~m],d=minus(pos(j),pos(i)),p=place(~m)
- h+=group(p,'<g transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" ><path d="M-.25 -.23H.23V.23H-.25Z" fill="transparent"/><path class="arrow" d="M-.17 0H.17L.035 -.135M.17 0L.035 .135" stroke="'+(s.p===1?'#354756':'#ed641c')+'" stroke-width=".078"  stroke-linejoin="round" fill="none" stroke-linecap="round"/></g>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
+ h+=group(p,'<g transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" ><path d="M-.25 -.23H.23V.23H-.25Z" fill="transparent"/><path class="arrow" transform="scale(.75)" d="M-.17 0H.17L.035 -.135M.17 0L.035 .135" stroke="'+(s.p===1?'#354756':'#ed641c')+'" stroke-width=".078"  stroke-linejoin="round" fill="none" stroke-linecap="round"/></g>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
  }
  board.innerHTML=h
  $('counter').textContent='Lance '+turn
@@ -73,6 +70,7 @@ function render(anim=false){
  $('phase').textContent=s.win||s.draw?'Fim da partida':mode===2&&!ready?'Sala online':'Vez de jogar'
  $('status').textContent=s.win?names[s.win]+' venceu!':s.draw?'Empate':mode===2&&!ready?'Aguardando conexão':names[s.p]+(mode===0&&me!==s.p?' · Bot':mode!==1&&s.p===me?' · Você':'')
  $('hint').textContent=s.lost?'A Joia saiu do tabuleiro.':s.dual?'Alinhamento simultâneo. Quem arreda tem preferência!':s.win?'Fileira completa.':s.draw?'O mesmo par de empuxos ocorreu três vezes seguidas.':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
+ if(s.win&&count===3)$('hint').textContent+=' A vitória prevalece sobre o empate por repetição.'
  for(let i of [1,2]){
  let e=$(i===1?'gray':'orange');e.classList.toggle('active',!s.win&&!s.draw&&s.p===i)
  e.querySelector('span').textContent=names[i]+' · '+([13,17,16,23,23,23,23][type]-s.b.filter(x=>x===i).length)+' na reserva'
@@ -100,7 +98,13 @@ async function move(m,remote=false){
  el.style.opacity=to===-1?1-t:from===-1?Math.min(1,4*t):1
  }
  if(t<1)return requestAnimationFrame(frame)
- busy=false;render();think()
+ busy=false;render()
+ if(s.win||s.draw){
+  setTimeout(()=>{
+   if(id!==epoch)return
+   offer();again.hidden=false
+  },2000)
+ }else think()
  }
  frame(begin)
 }
@@ -110,7 +114,7 @@ function think(){
  setTimeout(()=>{
  if(id!==epoch)return
  let fallback=()=>done(bot(g,s,level))
- try{worker=new Worker('motor.js?v=5');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ try{worker=new Worker('motor.js?v=6');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
  },320)
 }
 function input(e){
@@ -126,6 +130,7 @@ board.onpointerleave=()=>board.querySelectorAll('.entry').forEach(a=>a.classList
 $('quiet').onchange=()=>board.classList.toggle('quiet',$('quiet').checked)
 $('help').onclick=()=>$('rules').showModal();$('close').onclick=()=>$('rules').close()
 function setup(){
+ mine=theirs=false;again.hidden=true;again.disabled=false
  epoch++;worker?.terminate();busy=false;selected=null;g=mapa(type);s=g.initial;turn=0
  $('title').textContent=$('map').options[type].text
  $('kind').textContent=mode===0?'Bot · '+$('level').options[level-1].text:mode===1?'Duas pessoas':'Partida online'
@@ -153,20 +158,23 @@ async function online(room,v){
  if(!window.Peer)return note('Não foi possível carregar o modo online.')
  const host=!room
  peer=new Peer()
- function fail(){if(v!==version)return;ready=false;note('Sem conexão. Crie uma nova sala ou tente outra rede.');render()}
+ function fail(){if(v!==version)return;ready=false;again.disabled=true;note('Sem conexão. Crie uma nova sala ou tente outra rede.');render()}
  peer.on('error',fail)
  function attach(ch){
  if(v!==version||conn){ch.close();return}
  conn=ch
  ch.on('open',()=>{
  if(v!==version)return
- if(host){conn.send({type,protocol:4});joined()}
+ if(host){conn.send({type,protocol:6});joined()}
  })
  function joined(){ready=true;note('Conectado. Você joga de '+names[me]+'.');$('url').hidden=$('copy').hidden=true;render()}
  ch.on('data',d=>{
  if(v!==version||!d)return
- if(!host&&!ready&&d.protocol!==4){note("Versões diferentes. Atualizem as duas páginas.");return}
+ if(!host&&!ready&&d.protocol!==6){note("Versões diferentes. Atualizem as duas páginas.");return}
  if(!host&&!ready&&Number.isInteger(d.type)&&d.type>=0&&d.type<7){type=d.type;$('map').selectedIndex=type;setup();joined();return}
+ if(ready&&d.again===true&&d.turn===turn&&(s.win||s.draw)){
+  theirs=true;offer();return
+ }
  if(ready&&d.turn===turn&&s.p!==me&&Number.isInteger(d.m)){
  let id=epoch;function receive(){if(epoch!==id||d.turn!==turn)return;if(busy)setTimeout(receive,50);else move(d.m,true)}receive()
  }

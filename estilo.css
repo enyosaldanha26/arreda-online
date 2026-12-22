@@ -8,10 +8,10 @@
 button[aria-pressed=true]{background:#174b42;color:white;border-color:#174b42;box-shadow:0 3px 0 #103832}
 #variants{margin-top:18px}#menu .settings{margin-top:32px}#menu h2{font-size:25px;margin-bottom:22px}
 #desc,#lock{font-size:14px;margin:10px 0;color:#475b54}
-#tokens{display:flex;gap:5px;margin-top:10px}#tokens button{padding:7px 2px;flex:1;font-size:12px}#tokens svg{height:34px;margin-bottom:5px;background:#f5edda;border-radius:6px}
+#again{width:100%;margin-top:16px;background:#ffe3a4;color:#173d39;border:0;font-weight:750}#again:disabled{opacity:.78;cursor:default}
 #exit{color:#a0381e}#match .top{margin-bottom:10px}
 .meter{white-space:nowrap;text-align:right;line-height:1.25;font-size:14px}
 #repeat{font-size:13px;margin:4px 0}#dots{display:flex;justify-content:flex-end;gap:4px}
 #dots span{width:28px;height:5px;border-radius:4px;background:#dfddcd}#dots .on{background:#bd471f}
 #start{margin-top:8px}#net{overflow-wrap:anywhere}
-@media(max-width:740px){#menu{margin:0}#menu .settings{margin:12px 0}#maps button{padding:6px}#maps svg{height:72px}#maps b{font-size:17px}#menu h1{font-size:28px;margin-bottom:10px}#menu .settings,#match .settings{padding:13px}#menu h2{font-size:21px;margin:0 0 10px}#exit,#help{font-size:12px;padding:8px}#match h1{font-size:20px}#match .top{align-items:center}#kind{letter-spacing:.7px}#tokens svg{height:26px}}
+@media(max-width:740px){#menu{margin:0}#menu .settings{margin:12px 0}#maps button{padding:6px}#maps svg{height:72px}#maps b{font-size:17px}#menu h1{font-size:28px;margin-bottom:10px}#menu .settings,#match .settings{padding:13px}#menu h2{font-size:21px;margin:0 0 10px}#exit,#help{font-size:12px;padding:8px}#match h1{font-size:20px}#match .top{align-items:center}#kind{letter-spacing:.7px}}
