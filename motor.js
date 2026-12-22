@@ -1,5 +1,30 @@
 'use strict'
+function mapaTeste(tipo){
+ const rows=[
+  ["#####","#####","#####","#####","##.##","*...*"],
+  ["..###..",".#####.","###*###","###*###",".#####.","..###.."],
+  ["*#..#*","######",".####.",".####.","######","*#..#*"]
+ ][(tipo-4)%3].map(r=>tipo>=7?r.replaceAll('*','#'):r)
+ // Cada trecho contínuo é independente. Joias contam na vitória e são puladas no empuxo.
+ const C=[],A=[],W=[]
+ rows.forEach((r,y)=>[...r].forEach((v,x)=>{if(v!=='.')C.push([x,y])}))
+ for(let [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){
+ const at=(x,y)=>C.findIndex(([a,b])=>a===x&&b===y)
+ for(let [x,y] of C.slice().sort((a,b)=>dx?a[1]-b[1]:a[0]-b[0])){
+ if(at(x-dx,y-dy)>=0)continue
+ let l=[]
+ while(at(x,y)>=0){l.push(at(x,y));x+=dx;y+=dy}
+ if(l.length>=4)W.push(l)
+ if(!dx||!dy){
+ let path=l.filter(i=>rows[C[i][1]][C[i][0]]!=='*')
+ if(path.length>1)A.push(path,path.slice().reverse())
+ }
+ }}
+
+ return {n:rows[0].length,C,A,W,initial:{u:-1,b:C.map(([x,y])=>rows[y][x]==='*'?3:0),p:1}}
+}
 function mapa(tipo){
+ if(tipo>=4)return mapaTeste(tipo)
  const rows=[[4,4,4,4],[1,4,5,5,4,1],[4,4,4,4,4],[1,3,5,7,5,3,1]][Math.min(tipo,3)]
  const n=[4,6,6,7][Math.min(tipo,3)],C=[],A=[],W=[]
  rows.forEach((r,y)=>{let x=tipo===1?[3,1,1,0,1,2][y]:tipo===2?[0,0,1,2,2][y]:(n-r)/2

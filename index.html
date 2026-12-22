@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ARREDA! • Jogo de estratégia</title>
-<link rel="stylesheet" href="estilo.css?v=9">
+<link rel="stylesheet" href="estilo.css?v=10">
 <header><div class="logo">ARREDA<span>!</span></div><div><button id="exit" hidden>← Sair</button> <button id="help">Como jogar　?</button></div></header>
 <main id="menu"><section><small>Nova partida</small><h1>Escolha o tabuleiro</h1>
-<div id="maps"></div>
+<div id="maps"></div><div class="top tests"><small>Mapas em teste</small><label class="check"><input type="checkbox" id="gems" checked>Joias fixas</label></div><div id="tests"></div>
 <p id="desc"></p></section>
-<aside class="settings"><h2>Como quer jogar?</h2><label hidden>Tabuleiro<select id="map"><option>Quadrado</option><option>Catavento</option><option>Escadaria</option><option selected>Diamante</option></select></label>
+<aside class="settings"><h2>Como quer jogar?</h2><label hidden>Tabuleiro<select id="map"><option>Quadrado</option><option>Catavento</option><option>Escadaria</option><option selected>Diamante</option><option>Bandeirinha</option><option>Colmeia</option><option>Fortaleza</option><option>Bandeirinha</option><option>Colmeia</option><option>Fortaleza</option></select></label>
 <label>Modo de jogo<select id="mode"><option>Contra o bot</option><option>Duas pessoas aqui</option><option>Online por sala</option></select></label>
 <div id="roomChoice" hidden><button id="hostTab" aria-pressed="true">Criar sala</button><button id="joinTab" aria-pressed="false">Entrar na sala</button></div>
 <label id="roomInput" hidden>Número da sala<input id="code" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="0000" autocomplete="off"><span>O anfitrião escolhe o mapa e o formato.</span></label>
@@ -26,8 +26,8 @@
 <p>Escolha a cor e decida quem começa ou use o sorteio automático. Em cada turno, faça uma ação.</p><p><b>Melhor de 3.</b> Vence quem conseguir duas vitórias. A cada partida, alternem quem começa e mantenham as cores. Empates não pontuam. Se ninguém chegar a duas vitórias em cinco partidas, vence quem estiver à frente. Se o placar estiver igual, a série empata.</p><p><b>Põe a Peça.</b> Toque em qualquer casa vazia. O UAI permanece no lugar.</p>
 <p><b>Arreda!</b> Use uma seta ao lado de uma ponta ocupada. A nova peça empurra as vizinhas até a primeira vaga. Se a fileira estiver cheia, a última peça volta à reserva de quem a colocou.</p>
 <p><b>UAI.</b> O marcador bloqueia os dois sentidos daquele eixo até outro Arreda. O empuxo perpendicular continua permitido. Os pequenos X nas pontas indicam entradas permanentemente fechadas.</p>
-<p><b>Diamante.</b> A Joia fixa no centro conta para as duas cores. Não se coloca peça ali. O empuxo salta a Joia.</p>
+<p><b>Joias fixas.</b> Contam para as duas cores. O empuxo salta as Joias e nenhuma peça pode ocupar seu lugar. No Diamante, a Joia central é permanente. Nos mapas em teste, você pode desativá-las no menu.</p><p><b>Espaços fora do tabuleiro.</b> Cada trecho separado por uma lacuna tem seus próprios empuxos e bloqueios. Uma linha vencedora precisa ser contínua.</p>
 <p><b>Vitória.</b> Complete uma linha, coluna ou diagonal inteira de pelo menos quatro casas. Se só o rival completar, ele vence. Se ambos completarem, vence quem arredou. </p><p><b>Empate por repetição.</b> Dois Arredas consecutivos formam um par. Se os dois jogadores repetirem os mesmos eixos na mesma ordem por três pares seguidos, a partida empata. Vale entrar por qualquer ponta, mesmo que as peças mudem. Uma colocação simples zera o contador. <strong>Se o lance que completa o terceiro par também definir um vencedor, a vitória prevalece sobre o empate.</strong></p>
 <p><b>Online.</b> Selecione Criar sala e compartilhe os quatro dígitos com seu adversário. Mantenha a aba aberta. A primeira pessoa que usar o número em Entrar na sala recebe a outra cor. A partida usa conexão direta entre navegadores via PeerJS. Algumas redes impedem a conexão. Ao sair, a sala é encerrada.</p></dialog>
-<script src="motor.js?v=9"></script><script src="jogo.js?v=9"></script></html>
+<script src="motor.js?v=10"></script><script src="jogo.js?v=10"></script></html>
 

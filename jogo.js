@@ -35,6 +35,11 @@ again.onclick=()=>{
  conn.send({again:true,turn,proposed:guest?null:proposed});offer()
 }
 function active(){return !busy&&!s.win&&!s.draw&&(mode===1||s.p===me&&(mode===0||ready))}
+function outside(i,d){
+ let p=minus(pos(i),d)
+ while(g.C.some(([x,y],k)=>g.initial.b[k]===3&&x+.5===p[0]&&y+.5===p[1]))p=minus(p,d)
+ return p
+}
 function render(anim=false){
  const free=active(),moving=new Set(anim?s.steps.map(a=>a.to):[])
  let h='<defs><linearGradient id="p1" x2=".3" y2="1"><stop stop-color="#516276"/><stop offset="1" stop-color="#253743"/></linearGradient><linearGradient id="p2" x2=".3" y2="1"><stop stop-color="#ffa049"/><stop offset="1" stop-color="#ef5916"/></linearGradient></defs>'
@@ -46,27 +51,31 @@ function render(anim=false){
  let hit=free&&(!s.b[i]||entries.some(m=>g.A[~m][0]===i))
  let name=String.fromCharCode(65+x)+(y+1)
  h+=group(pos(i),'<rect x="-.48" y="-.48" width=".96" height=".96" rx=".12" fill="'+color+'" stroke="#c8bfa5" stroke-width=".018"/>'+(s.b[i]&&!moving.has(i)?piece(s.b[i]):''),hit?'class="hit" tabindex="0" role="button" aria-label="'+name+'" data-i="'+i+'"':'')
- if(nx===7&&(x===0||x===6||y===0||y===6))for(let side of [-.64,.64])h+=group(plus(pos(i),x===0||x===6?[0,side]:[side,0]),'<path d="M-.066 -.066L.066 .066M.066 -.066L-.066 .066" stroke="#b64427" stroke-width=".045" stroke-linecap="round"/>')
+ if(type===3&&(x===0||x===6||y===0||y===6))for(let side of [-.64,.64])h+=group(plus(pos(i),x===0||x===6?[0,side]:[side,0]),'<path d="M-.066 -.066L.066 .066M.066 -.066L-.066 .066" stroke="#b64427" stroke-width=".045" stroke-linecap="round"/>')
  })
  // Duas entradas podem compartilhar o mesmo recuo na borda do Diamante.
- const margins=g.A.map(([i,j])=>{let d=minus(pos(j),pos(i));return {point:minus(pos(i),d),d}})
+ const margins=g.A.map(([i,j])=>{let d=minus(pos(j),pos(i));return {point:outside(i,d),d}})
  function place(j){
  let {point,d}=margins[j],other=margins.find((a,k)=>k!==j&&a.point[0]===point[0]&&a.point[1]===point[1])
  return other?plus(point,d.map(v=>v*.273)):point
  }
  let lock='O primeiro Arreda ativa o bloqueio.'
+ const axis=j=>{
+ const path=g.A[2*j], [x,y]=g.C[path[0]], [u,v]=g.C[path.at(-1)], letter=n=>String.fromCharCode(65+n)
+ const name=y===v?'Linha '+(y+1):'Coluna '+letter(x)
+ return type>=4?name+' ('+(y===v?letter(x)+'–'+letter(u):(y+1)+'–'+(v+1))+')':name
+ }
  if(s.u>=0){
  let [a,b]=g.A[s.u*2].map(pos),horizontal=a[1]===b[1]
- lock=(horizontal?'Linha '+Math.ceil(a[1]):'Coluna '+String.fromCharCode(65+Math.floor(a[0])))+' bloqueada nas duas pontas.'
+ lock=axis(s.u)+' bloqueada nas duas pontas.'
  for(let j of [2*s.u,2*s.u+1]){
  const d=margins[j].d
  // Ancore as barras na borda da casa, sem cobrir as setas vizinhas.
- const anchor=minus(pos(g.A[j][0]),d.map(x=>.68*x))
+ const anchor=plus(margins[j].point,d.map(x=>.32*x))
  h+=group(anchor,uai(horizontal?0:90))
  }
  }
  $('lock').textContent=lock
- const axis=j=>{let [a,b]=g.A[2*j].map(pos);return a[1]===b[1]?'Linha '+Math.ceil(a[1]):'Coluna '+String.fromCharCode(65+Math.floor(a[0]))}
  const seq=s.seq
  $('pair').textContent=!seq?.first&&seq?.first!==0?'Dois empuxos seguidos formam um par.':axis(seq.first)+' → '+(seq.pending!=null?'aguardando o outro empuxo':axis(seq.second))
  if(free)for(let m of entries){
@@ -100,7 +109,7 @@ function render(anim=false){
   const role=mode===1?(me===i?'J1':'J2'):me===i?'Você':mode===0?'Bot':'Rival'
   e.classList.toggle('active',current)
   e.querySelector('h2').textContent=names[i]+' · '+role
-  e.querySelector('span').textContent=([13,17,16,23][type]-s.b.filter(x=>x===i).length)+' na reserva'
+  e.querySelector('span').textContent=([13,17,16,23,26,30,28,26,30,28][type]-s.b.filter(x=>x===i).length)+' na reserva'
   e.querySelector('small').textContent=over?(s.draw?'Empate':s.win===i?'Vitória':'Derrota'):offline?'Sem conexão':current?(busy?'Em movimento':'Vez de jogar'):'Aguardando'
   e.querySelector('.tip').textContent=!current?'':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
  }
@@ -115,7 +124,7 @@ async function move(m,remote=false){
  if(s.win||s.draw){offer();again.hidden=false}
  let dir=m<0?minus(pos(g.A[~m][1]),pos(g.A[~m][0])):[0,0]
  let list=s.steps.map(({v,from,to})=>{
- let a=from===-1?minus(pos(to),dir):pos(from),b=to===-1?plus(a,dir):pos(to)
+ let a=from===-1?outside(to,dir):pos(from),b=to===-1?outside(from,dir.map(x=>-x)):pos(to)
  let el=document.createElementNS(board.namespaceURI,'g');el.innerHTML=piece(v);board.append(el)
  return {el,a,b,from,to}
  })
@@ -145,7 +154,7 @@ function think(){
  setTimeout(()=>{
  if(id!==epoch)return
  let fallback=()=>done(bot(g,s,level))
- try{worker=new Worker('motor.js?v=9');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ try{worker=new Worker('motor.js?v=10');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
  },320)
 }
 function input(e){
@@ -253,7 +262,7 @@ async function online(room,v,attempt=0){
  if(stale()||!d)return
  if(!host&&!ready&&d.full)return fail('Sala cheia. Já há dois jogadores nessa partida.')
  if(!host&&!ready&&d.protocol!==8){note("Versões diferentes. Atualizem as duas páginas.");return}
- if(!host&&!ready&&Number.isInteger(d.type)&&d.type>=0&&d.type<4&&[1,2].includes(d.hostColor)&&[1,2].includes(d.starter)&&[0,1,2].includes(d.first)){
+ if(!host&&!ready&&Number.isInteger(d.type)&&d.type>=0&&d.type<$('map').length&&[1,2].includes(d.hostColor)&&[1,2].includes(d.starter)&&[0,1,2].includes(d.first)){
   type=d.type;me=3-d.hostColor;series=!!d.series;first=d.first
   $('map').selectedIndex=type;$('format').selectedIndex=+series;$('first').selectedIndex=first;$('color').selectedIndex=me-1
   resetSeries(d.starter);joined();return
@@ -279,12 +288,18 @@ async function online(room,v,attempt=0){
 }
 function chooseMap(t){
  $('map').selectedIndex=t
- $('desc').textContent=['Quatro casas por lado. Complete uma linha, coluna ou diagonal.','As quatro pontas estendem duas linhas e duas colunas.','Cinco linhas de quatro casas, deslocadas em degraus.','A Joia fixa no centro vale para os dois jogadores. O empuxo salta a Joia.'][t]
- $('maps').innerHTML=[0,1,2,3].map(i=>{
- let m=mapa(i),chosen=Math.min(t,3)===i
+ if(t>=4)$('gems').checked=t<7
+ const base=t>=7?t-3:t
+ $('desc').textContent=['Quatro casas por lado. Complete uma linha, coluna ou diagonal.','As quatro pontas estendem duas linhas e duas colunas.','Cinco linhas de quatro casas, deslocadas em degraus.','A Joia fixa no centro vale para os dois jogadores. O empuxo salta a Joia.','Duas pontas na base e uma abertura entre elas.','Duas casas centrais ligam as metades da Colmeia.','Quatro torres nos cantos e duas passagens laterais.'][base]+(t>=4?(t>=7?' Sem Joias.':[' Duas Joias nas pontas.',' Duas Joias no centro.',' Quatro Joias nos cantos.'][t-4]):'')
+ const cards=ids=>ids.map(i=>{
+ let m=mapa(i>=4&&!$('gems').checked?i+3:i),chosen=base===i
  return '<button data-map="'+i+'" aria-pressed="'+chosen+'"><svg viewBox="0 0 '+m.n+' '+(m.C.at(-1)[1]+1)+'">'+m.C.map(([x,y],k)=>group([x+.5,y+.5],'<rect x="-.44" y="-.44" width=".88" height=".88" rx=".12" fill="'+(chosen?'#fff3d8':'#cddbd1')+'"/>'+(m.initial.b[k]===3?piece(3):''))).join('')+'</svg><b>'+$('map').options[i].text+'</b><span>'+m.C.length+' casas</span></button>'
  }).join('')
+ $('maps').innerHTML=cards([0,1,2,3])
+ $('tests').innerHTML=cards([4,5,6])
 }
+$('gems').onchange=()=>{const t=at('map');chooseMap(t<4?t:4+(t-4)%3+($('gems').checked?0:3))}
+$('tests').onclick=e=>{const b=e.target.closest('button');if(b)chooseMap(+b.dataset.map+($('gems').checked?0:3))}
 $('maps').onclick=e=>{let b=e.target.closest('button');if(b)chooseMap(+b.dataset.map)}
 
 $('exit').onclick=()=>{
