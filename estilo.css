@@ -15,3 +15,7 @@ button[aria-pressed=true]{background:#174b42;color:white;border-color:#174b42;bo
 #dots span{width:28px;height:5px;border-radius:4px;background:#dfddcd}#dots .on{background:#bd471f}
 #start{margin-top:8px}#net{overflow-wrap:anywhere}
 @media(max-width:740px){#menu{margin:0}#menu .settings{margin:12px 0}#maps button{padding:6px}#maps svg{height:72px}#maps b{font-size:17px}#menu h1{font-size:28px;margin-bottom:10px}#menu .settings,#match .settings{padding:13px}#menu h2{font-size:21px;margin:0 0 10px}#exit,#help{font-size:12px;padding:8px}#match h1{font-size:20px}#match .top{align-items:center}#kind{letter-spacing:.7px}}
+
+#scoreboard{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;padding:9px 12px;border-radius:12px;background:#e6e9da;margin-bottom:9px;font-size:13px}
+#score{color:#9a3515}#formatInfo{font-size:13px}#menu .settings{margin-top:8px}
+@media(max-width:740px){#scoreboard{font-size:12px}#score:not(:empty){order:3;flex-basis:100%;text-align:center}.players div{font-size:11px;gap:4px}}

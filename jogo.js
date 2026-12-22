@@ -11,17 +11,28 @@ function uai(angle){
  return '<g pointer-events="none" transform="rotate('+angle+') scale(.75)"><path d="M-.09 -.28V.28M.09 -.28V.28" stroke="#a53120" stroke-width=".104" stroke-linecap="round"/></g>'
 }
 const again=$('again')
-let mine=false,theirs=false
+let mine=false,theirs=false,series,round,score,starter,first,proposed
+const drawStarter=()=>first||1+Math.floor(Math.random()*2)
+const ended=()=>!series||Math.max(...score)>=2||round>=5
+function resetSeries(start){
+ round=1;score=[0,0,0];starter=start;setup()
+}
+function advance(){
+ if(ended())resetSeries(mode===2?proposed:drawStarter())
+ else{round++;starter=3-starter;setup()}
+}
 function offer(){
- if(mode===2&&mine&&theirs){setup();return}
+ if(mode===2&&mine&&theirs){advance();return}
  again.disabled=mode===2&&(!ready||mine)
- again.textContent=mine?'Aguardando o adversário…':theirs?'Aceitar revanche':'Jogar novamente'
+ again.textContent=mine?'Aguardando o adversário…':!ended()?'Próxima partida':theirs?'Aceitar revanche':'Jogar novamente'
 }
 again.onclick=()=>{
- if(busy||!(s.win||s.draw))return
- if(mode!==2){setup();return}
+ if(!(s.win||s.draw))return
+ if(mode!==2){advance();return}
  if(!ready||mine)return
- mine=true;conn.send({again:true,turn});offer()
+ mine=true
+ if(!guest&&ended())proposed=drawStarter()
+ conn.send({again:true,turn,proposed:guest?null:proposed});offer()
 }
 function active(){return !busy&&!s.win&&!s.draw&&(mode===1||s.p===me&&(mode===0||ready))}
 function render(anim=false){
@@ -63,6 +74,9 @@ function render(anim=false){
  h+=group(p,'<g transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" ><path d="M-.25 -.23H.23V.23H-.25Z" fill="transparent"/><path class="arrow" transform="scale(.75)" d="M-.17 0H.17L.035 -.135M.17 0L.035 .135" stroke="'+(s.p===1?'#354756':'#ed641c')+'" stroke-width=".078"  stroke-linejoin="round" fill="none" stroke-linecap="round"/></g>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
  }
  board.innerHTML=h
+ $('round').textContent=series?'MD3 · Partida '+round:'Partida rápida'
+ $('score').textContent=series?'Cinza '+score[1]+' × '+score[2]+' Laranja':''
+ $('starter').textContent=(round===1&&!first?'Sorteio · ':'')+names[starter]+(turn?' começou':' começa')
  $('counter').textContent='Lance '+turn
  const count=s.seq?.count||0
  $('repeat').textContent='Pares '+count+'/3'
@@ -71,9 +85,14 @@ function render(anim=false){
  $('status').textContent=s.win?names[s.win]+' venceu!':s.draw?'Empate':mode===2&&!ready?'Aguardando conexão':names[s.p]+(mode===0&&me!==s.p?' · Bot':mode!==1&&s.p===me?' · Você':'')
  $('hint').textContent=s.lost?'A Joia saiu do tabuleiro.':s.dual?'Alinhamento simultâneo. Quem arreda tem preferência!':s.win?'Fileira completa.':s.draw?'O mesmo par de empuxos ocorreu três vezes seguidas.':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
  if(s.win&&count===3)$('hint').textContent+=' A vitória prevalece sobre o empate por repetição.'
+ if(series&&(s.win||s.draw)&&ended()){
+  const leader=score[1]===score[2]?0:score[1]>score[2]?1:2
+  $('phase').textContent=s.draw?'Partida empatada':names[s.win]+' venceu a partida'
+  $('status').textContent=leader?names[leader]+' venceu a série!':'Série empatada'
+ }else if(series&&(s.win||s.draw))$('hint').textContent+=' '+names[3-starter]+' começa a próxima.'
  for(let i of [1,2]){
  let e=$(i===1?'gray':'orange');e.classList.toggle('active',!s.win&&!s.draw&&s.p===i)
- e.querySelector('span').textContent=names[i]+' · '+([13,17,16,23,23,23,23][type]-s.b.filter(x=>x===i).length)+' na reserva'
+ e.querySelector('span').textContent=names[i]+(mode===1?(me===i?' (J1)':' (J2)'):me===i?' (você)':'')+' · '+([13,17,16,23][type]-s.b.filter(x=>x===i).length)+' na reserva'
  }
 }
 async function move(m,remote=false){
@@ -81,7 +100,9 @@ async function move(m,remote=false){
  if(mode===2&&!remote)conn.send({m,turn})
  let id=epoch;busy=true;selected=null;s=play(g,s,m,true);turn++
 
+ if(s.win)score[s.win]++
  render(true)
+ if(s.win||s.draw){offer();again.hidden=false}
  let dir=m<0?minus(pos(g.A[~m][1]),pos(g.A[~m][0])):[0,0]
  let list=s.steps.map(({v,from,to})=>{
  let a=from===-1?minus(pos(to),dir):pos(from),b=to===-1?plus(a,dir):pos(to)
@@ -99,12 +120,7 @@ async function move(m,remote=false){
  }
  if(t<1)return requestAnimationFrame(frame)
  busy=false;render()
- if(s.win||s.draw){
-  setTimeout(()=>{
-   if(id!==epoch)return
-   offer();again.hidden=false
-  },2000)
- }else think()
+ think()
  }
  frame(begin)
 }
@@ -114,7 +130,7 @@ function think(){
  setTimeout(()=>{
  if(id!==epoch)return
  let fallback=()=>done(bot(g,s,level))
- try{worker=new Worker('motor.js?v=6');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ try{worker=new Worker('motor.js?v=7');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
  },320)
 }
 function input(e){
@@ -130,23 +146,26 @@ board.onpointerleave=()=>board.querySelectorAll('.entry').forEach(a=>a.classList
 $('quiet').onchange=()=>board.classList.toggle('quiet',$('quiet').checked)
 $('help').onclick=()=>$('rules').showModal();$('close').onclick=()=>$('rules').close()
 function setup(){
- mine=theirs=false;again.hidden=true;again.disabled=false
- epoch++;worker?.terminate();busy=false;selected=null;g=mapa(type);s=g.initial;turn=0
+ proposed=null;mine=theirs=false;again.hidden=true;again.disabled=false
+ epoch++;worker?.terminate();busy=false;selected=null;g=mapa(type);s={...g.initial,p:starter};turn=0
  $('title').textContent=$('map').options[type].text
  $('kind').textContent=mode===0?'Bot · '+$('level').options[level-1].text:mode===1?'Duas pessoas':'Partida online'
  render();think()
 }
 function options(){
- $('options').hidden=at('mode')!==0
+ $('level').parentElement.hidden=at('mode')!==0
+ $('colorLabel').textContent=at('mode')===1?'Cor do jogador 1':'Sua cor'
+ $('formatInfo').hidden=at('format')!==1
  $('start').textContent=at('mode')===2?'Criar sala e convite':'Nova partida　↗'
 }
-$('mode').onchange=options
+$('mode').onchange=$('format').onchange=options
 function start(room){
  $('menu').hidden=true;$('match').hidden=$('exit').hidden=false;window.scrollTo(0,0)
- version++;peer?.destroy();peer=conn=null;mode=at('mode');type=at('map');level=at('level')+1;ready=false;me=mode===2?(room?2:1):at('color')+1
+ version++;peer?.destroy();peer=conn=null;mode=at('mode');type=at('map');level=at('level')+1;ready=false;guest=!!room;me=at('color')+1
+ series=at('format')===1;first=at('first')
  $('net').hidden=mode!==2;$('copy').hidden=$('url').hidden=true
  if(!room)window.history.replaceState(null,'',location.pathname)
- setup();if(mode===2)online(room,version)
+ resetSeries(guest?1:drawStarter());if(mode===2)online(room,version)
 }
 $('start').onclick=()=>start()
 function note(t){$('notice').textContent=t}
@@ -165,14 +184,19 @@ async function online(room,v){
  conn=ch
  ch.on('open',()=>{
  if(v!==version)return
- if(host){conn.send({type,protocol:6});joined()}
+ if(host){conn.send({type,protocol:7,series,first,starter,hostColor:me});joined()}
  })
  function joined(){ready=true;note('Conectado. Você joga de '+names[me]+'.');$('url').hidden=$('copy').hidden=true;render()}
  ch.on('data',d=>{
  if(v!==version||!d)return
- if(!host&&!ready&&d.protocol!==6){note("Versões diferentes. Atualizem as duas páginas.");return}
- if(!host&&!ready&&Number.isInteger(d.type)&&d.type>=0&&d.type<7){type=d.type;$('map').selectedIndex=type;setup();joined();return}
+ if(!host&&!ready&&d.protocol!==7){note("Versões diferentes. Atualizem as duas páginas.");return}
+ if(!host&&!ready&&Number.isInteger(d.type)&&d.type>=0&&d.type<4&&[1,2].includes(d.hostColor)&&[1,2].includes(d.starter)&&[0,1,2].includes(d.first)){
+  type=d.type;me=3-d.hostColor;series=!!d.series;first=d.first
+  $('map').selectedIndex=type;$('format').selectedIndex=+series;$('first').selectedIndex=first;$('color').selectedIndex=me-1
+  resetSeries(d.starter);joined();return
+ }
  if(ready&&d.again===true&&d.turn===turn&&(s.win||s.draw)){
+  if(guest&&ended()){if(![1,2].includes(d.proposed))return;proposed=d.proposed}
   theirs=true;offer();return
  }
  if(ready&&d.turn===turn&&s.p!==me&&Number.isInteger(d.m)){
@@ -186,22 +210,21 @@ async function online(room,v){
  if(v!==version)return
  if(!host)return attach(peer.connect(room,{reliable:true}))
  $('url').value=location.href.split('#')[0]+'#sala='+id
- $('url').hidden=$('copy').hidden=false;note(location.protocol==='file:'?'Link local. Para outro aparelho, abra a versão publicada.':'Compartilhe o convite e mantenha esta aba aberta. Você joga de Cinza.')
+ $('url').hidden=$('copy').hidden=false;note(location.protocol==='file:'?'Link local. Para outro aparelho, abra a versão publicada.':'Compartilhe o convite e mantenha esta aba aberta. Você joga de '+names[me]+'.')
  })
 }
 const room=new URLSearchParams(location.hash.slice(1)).get('sala')
 if(room)$('mode').selectedIndex=2
 function chooseMap(t){
- $('map').selectedIndex=t;$('variants').hidden=t<3
- if(t>=3)$('variant').selectedIndex=t-3
- $('desc').textContent=['Quatro casas por lado. Complete uma linha, coluna ou diagonal.','As quatro pontas estendem duas linhas e duas colunas.','Cinco linhas de quatro casas, deslocadas em degraus.','As fileiras centrais exigem sete peças.','A Joia central vale para ambos. O empuxo salta a Joia.','Cinco Joias compartilhadas. Salte as Joias ao empurrar.','A Joia se move com o empuxo. Quem a expulsar perde.'][t]
+ $('map').selectedIndex=t
+ $('desc').textContent=['Quatro casas por lado. Complete uma linha, coluna ou diagonal.','As quatro pontas estendem duas linhas e duas colunas.','Cinco linhas de quatro casas, deslocadas em degraus.','A Joia fixa no centro vale para os dois jogadores. O empuxo salta a Joia.'][t]
  $('maps').innerHTML=[0,1,2,3].map(i=>{
- let m=mapa(i===3?3+at('variant'):i),chosen=Math.min(t,3)===i
+ let m=mapa(i),chosen=Math.min(t,3)===i
  return '<button data-map="'+i+'" aria-pressed="'+chosen+'"><svg viewBox="0 0 '+m.n+' '+(m.C.at(-1)[1]+1)+'">'+m.C.map(([x,y],k)=>group([x+.5,y+.5],'<rect x="-.44" y="-.44" width=".88" height=".88" rx=".12" fill="'+(chosen?'#fff3d8':'#cddbd1')+'"/>'+(m.initial.b[k]===3?piece(3):''))).join('')+'</svg><b>'+$('map').options[i].text+'</b><span>'+m.C.length+' casas</span></button>'
  }).join('')
 }
-$('maps').onclick=e=>{let b=e.target.closest('button');if(b)chooseMap(+b.dataset.map===3?3+at('variant'):+b.dataset.map)}
-$('variant').onchange=()=>chooseMap(3+at('variant'))
+$('maps').onclick=e=>{let b=e.target.closest('button');if(b)chooseMap(+b.dataset.map)}
+
 $('exit').onclick=()=>{
  if((turn||ready)&&!s.win&&!s.draw&&!confirm('Sair da partida e voltar ao menu?'))return
  epoch++;version++;worker?.terminate();peer?.destroy();conn=peer=null;ready=false;busy=false;turn=0

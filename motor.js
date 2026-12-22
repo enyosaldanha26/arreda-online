@@ -9,8 +9,8 @@ function mapa(tipo){
  if(a.length>=4)W.push(a)
  if(d<2&&a.length>=2)A.push(a,a.slice().reverse())
  }
- let b=C.map((_,i)=>tipo===5&&[5,7,12,17,19].includes(i)||tipo>=4&&i===12?3:0)
- return {C,A,W,n,mobile:tipo===6,initial:{b,u:-1,p:1}}
+ let b=C.map((_,i)=>tipo===3&&i===12?3:0)
+ return {C,A,W,n,initial:{b,u:-1,p:1}}
 }
 function legal(g,s){
  let moves=[]
@@ -29,7 +29,7 @@ function play(g,s,m,trace=false){
  const b=s.b.slice(),p=s.p,a=m<0?g.A[~m]:[m],u=m<0?(~m>>1):s.u
  let q=p,from=-1,steps=[]
  for(let i of a){
- if(b[i]===3&&!g.mobile)continue
+ if(b[i]===3)continue
  if(trace)steps.push({from,to:i,v:q})
  let old=b[i];b[i]=q;q=old;from=i;if(!q)break
  }
