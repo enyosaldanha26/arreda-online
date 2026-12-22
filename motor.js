@@ -18,7 +18,13 @@ function legal(g,s){
  g.A.forEach((a,j)=>{if(s.b[a[0]]&&(j>>1)!==s.u)moves.push(~j)})
  return moves
 }
-function key(s){return s.b.join('')+'|'+s.u+'|'+s.p}
+// O primeiro empuxo após uma colocação inicia o par. O sentido não altera o eixo.
+function sequence(s,m){
+ if(m>=0)return {count:0}
+ const axis=(~m)>>1,prev=s.seq||{count:0}
+ if(prev.pending==null)return {pending:axis,count:prev.first===axis?prev.count:0,first:axis,second:prev.second}
+ return {first:prev.pending,second:axis,count:prev.second===axis?prev.count+1:1}
+}
 function play(g,s,m,trace=false){
  const b=s.b.slice(),p=s.p,a=m<0?g.A[~m]:[m],u=m<0?(~m>>1):s.u
  let q=p,from=-1,steps=[]
@@ -36,7 +42,8 @@ function play(g,s,m,trace=false){
  else if(mask===3-p)other=line
  }
  let lost=q===3,win=lost?3-p:own?p:other?3-p:0
- return {b,p:3-p,u,win,line:lost?null:own||other,steps,lost,dual:!!(own&&other),m}
+ const seq=sequence(s,m)
+ return {b,p:3-p,u,win,seq,draw:!win&&seq.count===3,line:lost?null:own||other,steps,lost,dual:!!(own&&other),m}
 }
 function evaluate(g,s){
  let score=0
@@ -48,13 +55,13 @@ function evaluate(g,s){
  }
  return score
 }
-function bot(g,s,lv,history){
+function bot(g,s,lv){
  let choices=legal(g,s),random=a=>a[Math.floor(Math.random()*a.length)]
  if(lv===1){
  let safe=choices.filter(m=>!play(g,s,m).lost)
  if(Math.random()<.72)return random(safe.length?safe:choices)
  }
- const deadline=performance.now()+[0,100,250,600,1400][lv],stop={},seen=new Map(history),M=1e6
+ const deadline=performance.now()+[0,100,250,600,1400][lv],stop={},M=1e6
  let nodes=0,best=random(choices)
  function search(st,d,alpha,beta,root){
  if((++nodes&255)===0&&performance.now()>deadline)throw stop
@@ -67,9 +74,8 @@ function bot(g,s,lv,history){
  if(d>1)list.sort((a,b)=>b.v-a.v)
  for(let {m,t,v} of list){
  if(!t.win){
- let k=key(t),n=seen.get(k)||0
- if(n>=2)v=0
- else if(d>1){seen.set(k,n+1);v=-search(t,d-1,root?-Infinity:-beta,root?Infinity:-alpha,false);seen.set(k,n)}
+ if(t.draw)v=0
+ else if(d>1)v=-search(t,d-1,root?-Infinity:-beta,root?Infinity:-alpha,false)
  }
  if(v>value){ties=[m];value=v}else if(v===value)ties.push(m)
  alpha=Math.max(alpha,v);if(alpha>=beta)break
@@ -80,5 +86,5 @@ function bot(g,s,lv,history){
  try{for(let d=1;d<=[0,1,2,3,5][lv];d++)if(search(s,d,-Infinity,Infinity,true)>M)break}catch(e){if(e!==stop)throw e}
  return best
 }
-if(typeof document==='undefined'&&typeof self!=='undefined')self.onmessage=e=>{let {g,s,lv,history}=e.data;self.postMessage(bot(g,s,lv,history))}
+if(typeof document==='undefined'&&typeof self!=='undefined')self.onmessage=e=>{let {g,s,lv}=e.data;self.postMessage(bot(g,s,lv))}
 

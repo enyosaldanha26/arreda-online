@@ -1,6 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id),board=$('board'),names=['','Cinza','Laranja'],at=id=>$(id).selectedIndex
-let g,s,mode,me,type,level,history,turn,epoch=0,busy,worker,peer,conn,ready,selected,guest,version=0
+let g,s,mode,me,type,level,turn,epoch=0,busy,worker,peer,conn,ready,selected,guest,version=0
 const pos=i=>g.C[i].map(v=>v+.5),minus=(a,b)=>a.map((v,i)=>v-b[i]),plus=(a,b)=>a.map((v,i)=>v+b[i])
 function piece(v){
  if(v===3)return '<path fill="#018779" stroke="#00584d" stroke-width=".024" d="M-.39 -.1L-.21 -.32H.21L.39 -.1L0 .36Z"/><path fill="none" stroke="#99f3cd" stroke-width=".03" d="M-.38 -.1H.38M-.21 -.32L0 .36L.21 -.32M-.14 -.1L0 -.32L.14 -.1"/>'
@@ -58,18 +58,21 @@ function render(anim=false){
  }
  }
  $('lock').textContent=lock
+ const axis=j=>{let [a,b]=g.A[2*j].map(pos);return a[1]===b[1]?'Linha '+Math.ceil(a[1]):'Coluna '+String.fromCharCode(65+Math.floor(a[0]))}
+ const seq=s.seq
+ $('pair').textContent=!seq?.first&&seq?.first!==0?'Dois empuxos seguidos formam um par.':axis(seq.first)+' → '+(seq.pending!=null?'aguardando o outro empuxo':axis(seq.second))
  if(free)for(let m of entries){
  let [i,j]=g.A[~m],d=minus(pos(j),pos(i)),p=place(~m)
  h+=group(p,'<circle r=".334" fill="transparent"/><circle r=".289" fill="#fffdf8"/><path transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" d="M-.18 0H.15L.015 -.14M.15 0L.015 .14" stroke="#095448" stroke-width=".067" fill="none" stroke-linecap="round"/>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
  }
  board.innerHTML=h
  $('counter').textContent='Lance '+turn
- const count=turn?(history.get(key(s))||0):0
- $('repeat').textContent='Posição '+count+'/3'
+ const count=s.seq?.count||0
+ $('repeat').textContent='Pares '+count+'/3'
  $('dots').innerHTML=[1,2,3].map(n=>'<span class="'+(count>=n?'on':'')+'"></span>').join('')
  $('phase').textContent=s.win||s.draw?'Fim da partida':mode===2&&!ready?'Sala online':'Vez de jogar'
  $('status').textContent=s.win?names[s.win]+' venceu!':s.draw?'Empate':mode===2&&!ready?'Aguardando conexão':names[s.p]+(mode===0&&me!==s.p?' · Bot':mode!==1&&s.p===me?' · Você':'')
- $('hint').textContent=s.lost?'A Joia saiu do tabuleiro.':s.dual?'Alinhamento simultâneo. Quem arreda tem preferência!':s.win?'Fileira completa.':s.draw?'Terceira ocorrência da mesma posição.':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
+ $('hint').textContent=s.lost?'A Joia saiu do tabuleiro.':s.dual?'Alinhamento simultâneo. Quem arreda tem preferência!':s.win?'Fileira completa.':s.draw?'O mesmo par de empuxos ocorreu três vezes seguidas.':busy?'Movendo as peças…':!free?(mode===0?'O bot está pensando…':'Aguarde a outra pessoa.'):selected!=null?'Escolha uma seta para empurrar.':'Toque numa casa vazia ou use uma seta para arredar.'
  for(let i of [1,2]){
  let e=$(i===1?'gray':'orange');e.classList.toggle('active',!s.win&&!s.draw&&s.p===i)
  e.querySelector('span').textContent=names[i]+' · '+([13,17,16,23,23,23,23][type]-s.b.filter(x=>x===i).length)+' na reserva'
@@ -79,7 +82,7 @@ async function move(m,remote=false){
  if(busy||s.win||s.draw||!legal(g,s).includes(m))return
  if(mode===2&&!remote)conn.send({m,turn})
  let id=epoch;busy=true;selected=null;s=play(g,s,m,true);turn++
- let k=key(s);history.set(k,(history.get(k)||0)+1);s.draw=!s.win&&history.get(k)>=3
+
  render(true)
  let dir=m<0?minus(pos(g.A[~m][1]),pos(g.A[~m][0])):[0,0]
  let list=s.steps.map(({v,from,to})=>{
@@ -103,11 +106,11 @@ async function move(m,remote=false){
 }
 function think(){
  if(mode||s.p===me||s.win||s.draw)return
- let id=epoch,args={g,s,lv:level,history},done=m=>{if(id===epoch)move(m)}
+ let id=epoch,args={g,s,lv:level},done=m=>{if(id===epoch)move(m)}
  setTimeout(()=>{
  if(id!==epoch)return
- let fallback=()=>done(bot(g,s,level,history))
- try{worker=new Worker('motor.js?v=3');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ let fallback=()=>done(bot(g,s,level))
+ try{worker=new Worker('motor.js?v=4');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
  },320)
 }
 function input(e){
@@ -123,7 +126,7 @@ board.onpointerleave=()=>board.querySelectorAll('.entry').forEach(a=>a.classList
 $('quiet').onchange=()=>board.classList.toggle('quiet',$('quiet').checked)
 $('help').onclick=()=>$('rules').showModal();$('close').onclick=()=>$('rules').close()
 function setup(){
- epoch++;worker?.terminate();busy=false;selected=null;g=mapa(type);s=g.initial;turn=0;history=new Map([[key(s),1]])
+ epoch++;worker?.terminate();busy=false;selected=null;g=mapa(type);s=g.initial;turn=0
  $('title').textContent=$('map').options[type].text
  $('kind').textContent=mode===0?'Bot · '+$('level').options[level-1].text:mode===1?'Duas pessoas':'Partida online'
  render();think()
@@ -157,11 +160,12 @@ async function online(room,v){
  conn=ch
  ch.on('open',()=>{
  if(v!==version)return
- if(host){conn.send({type});joined()}
+ if(host){conn.send({type,protocol:4});joined()}
  })
  function joined(){ready=true;note('Conectado. Você joga de '+names[me]+'.');$('url').hidden=$('copy').hidden=true;render()}
  ch.on('data',d=>{
  if(v!==version||!d)return
+ if(!host&&!ready&&d.protocol!==4){note("Versões diferentes. Atualizem as duas páginas.");return}
  if(!host&&!ready&&Number.isInteger(d.type)&&d.type>=0&&d.type<7){type=d.type;$('map').selectedIndex=type;setup();joined();return}
  if(ready&&d.turn===turn&&s.p!==me&&Number.isInteger(d.m)){
  let id=epoch;function receive(){if(epoch!==id||d.turn!==turn)return;if(busy)setTimeout(receive,50);else move(d.m,true)}receive()
