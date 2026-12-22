@@ -44,7 +44,7 @@ function render(anim=false){
  const margins=g.A.map(([i,j])=>{let d=minus(pos(j),pos(i));return {point:minus(pos(i),d),d}})
  function place(j){
  let {point,d}=margins[j],other=margins.find((a,k)=>k!==j&&a.point[0]===point[0]&&a.point[1]===point[1])
- return other?plus(point,minus(d,other.d).map(v=>v*.235)):point
+ return other?plus(point,d.map(v=>v*.273)):point
  }
  let lock='O primeiro Arreda ativa o bloqueio.'
  if(s.u>=0){
@@ -63,7 +63,7 @@ function render(anim=false){
  $('pair').textContent=!seq?.first&&seq?.first!==0?'Dois empuxos seguidos formam um par.':axis(seq.first)+' → '+(seq.pending!=null?'aguardando o outro empuxo':axis(seq.second))
  if(free)for(let m of entries){
  let [i,j]=g.A[~m],d=minus(pos(j),pos(i)),p=place(~m)
- h+=group(p,'<circle r=".334" fill="transparent"/><circle r=".289" fill="#fffdf8"/><path transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" d="M-.18 0H.15L.015 -.14M.15 0L.015 .14" stroke="#095448" stroke-width=".067" fill="none" stroke-linecap="round"/>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
+ h+=group(p,'<g transform="rotate('+(Math.atan2(d[1],d[0])*180/Math.PI)+')" ><path d="M-.25 -.23H.23V.23H-.25Z" fill="transparent"/><path class="arrow" d="M-.17 0H.17L.035 -.135M.17 0L.035 .135" stroke="'+(s.p===1?'#354756':'#ed641c')+'" stroke-width=".078"  stroke-linejoin="round" fill="none" stroke-linecap="round"/></g>','tabindex="0" role="button" aria-label="Arreda por '+String.fromCharCode(65+g.C[i][0])+(g.C[i][1]+1)+' '+(d[0]?d[0]>0?'direita':'esquerda':d[1]>0?'baixo':'cima')+'" class="hit entry '+(selected===i?'hot':'')+'" data-m="'+m+'" data-tip="'+i+'"')
  }
  board.innerHTML=h
  $('counter').textContent='Lance '+turn
@@ -110,7 +110,7 @@ function think(){
  setTimeout(()=>{
  if(id!==epoch)return
  let fallback=()=>done(bot(g,s,level))
- try{worker=new Worker('motor.js?v=4');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ try{worker=new Worker('motor.js?v=5');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
  },320)
 }
 function input(e){
