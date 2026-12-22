@@ -130,7 +130,7 @@ function think(){
  setTimeout(()=>{
  if(id!==epoch)return
  let fallback=()=>done(bot(g,s,level))
- try{worker=new Worker('motor.js?v=7');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
+ try{worker=new Worker('motor.js?v=8');worker.onmessage=e=>{if(id===epoch){worker.terminate();done(e.data)}};worker.onerror=e=>{e.preventDefault();fallback()};worker.postMessage(args)}catch{fallback()}
  },320)
 }
 function input(e){
@@ -152,44 +152,92 @@ function setup(){
  $('kind').textContent=mode===0?'Bot · '+$('level').options[level-1].text:mode===1?'Duas pessoas':'Partida online'
  render();think()
 }
+let joining=false
+$('hostTab').onclick=()=>{joining=false;options()}
+$('joinTab').onclick=()=>{joining=true;options();$('code').focus()}
+$('code').oninput=()=>{$('code').value=$('code').value.replace(/[^0-9]/g,'').slice(0,4);options()}
+$('code').onkeydown=e=>{if(e.key==='Enter')$('start').click()}
 function options(){
+ const online=at('mode')===2
+ const join=online&&joining
+ $('roomChoice').hidden=!online
+ $('hostTab').setAttribute('aria-pressed',String(!join))
+ $('joinTab').setAttribute('aria-pressed',String(join))
+ $('menu').classList.toggle('joining',join)
+ $('roomInput').hidden=!join
+ $('options').hidden=join
+ for(let id of ['format','first'])$(id).parentElement.hidden=join
+ $('start').disabled=join&&!/^[0-9]{4}$/.test($('code').value)
+
  $('level').parentElement.hidden=at('mode')!==0
  $('colorLabel').textContent=at('mode')===1?'Cor do jogador 1':'Sua cor'
- $('formatInfo').hidden=at('format')!==1
- $('start').textContent=at('mode')===2?'Criar sala e convite':'Nova partida　↗'
+ $('formatInfo').hidden=join||at('format')!==1
+ $('start').textContent=online?(join?'Entrar na sala':'Criar sala'):'Nova partida　↗'
 }
 $('mode').onchange=$('format').onchange=options
 function start(room){
  $('menu').hidden=true;$('match').hidden=$('exit').hidden=false;window.scrollTo(0,0)
  version++;peer?.destroy();peer=conn=null;mode=at('mode');type=at('map');level=at('level')+1;ready=false;guest=!!room;me=at('color')+1
  series=at('format')===1;first=at('first')
- $('net').hidden=mode!==2;$('copy').hidden=$('url').hidden=true
+ $('net').hidden=mode!==2;$('match').classList.toggle('waiting',mode===2)
+ $('roomRow').hidden=$('retry').hidden=true;$('copy').hidden=false;$('copy').textContent='Copiar'
  if(!room)window.history.replaceState(null,'',location.pathname)
  resetSeries(guest?1:drawStarter());if(mode===2)online(room,version)
 }
-$('start').onclick=()=>start()
+$('start').onclick=()=>start(at('mode')===2&&joining?$('code').value:null)
+$('retry').onclick=()=>$('exit').click()
 function note(t){$('notice').textContent=t}
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('url').value);note('Convite copiado. Mantenha esta aba aberta.')}catch{$('url').select();note('Copie o link selecionado.')}}
-async function online(room,v){
- note('Conectando à sala…')
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('roomNumber').textContent);$('copy').textContent='Copiado!'}
+ catch{note('Selecione o número da sala e copie os quatro dígitos.')}
+}
+async function online(room,v,attempt=0){
+ const host=!room
+ const code=room||String(Math.floor(Math.random()*9000)+1000)
+ const address='arreda-enyo-v8-'+code
+ note(host?'Criando sala…':'Entrando na sala '+code+'…')
  if(!window.Peer)await new Promise(resolve=>{let a=document.createElement('script');a.src='peerjs.min.js';a.onload=a.onerror=resolve;document.head.append(a)})
  if(v!==version)return
- if(!window.Peer)return note('Não foi possível carregar o modo online.')
- const host=!room
- peer=new Peer()
- function fail(){if(v!==version)return;ready=false;again.disabled=true;note('Sem conexão. Crie uma nova sala ou tente outra rede.');render()}
- peer.on('error',fail)
+ if(!window.Peer){note('Não foi possível carregar o modo online.');$('retry').hidden=false;return}
+ const local=peer=host?new Peer(address):new Peer()
+ let closed=false
+ const stale=()=>closed||v!==version||peer!==local
+ let timer=setTimeout(()=>fail('A conexão demorou demais. Confira a rede e tente de novo.'),25000)
+ function fail(message){
+  if(stale())return
+  closed=true;clearTimeout(timer);ready=false;again.disabled=true
+  $('retry').hidden=turn>0;$('roomRow').hidden=true
+  note(typeof message==='string'?message:'Sem conexão. Crie uma nova sala ou tente outra rede.')
+  local.destroy();render()
+ }
+ local.on('error',e=>{
+  if(stale()||ready&&e.type==='peer-unavailable')return
+  if(host&&e.type==='unavailable-id'&&attempt<12){
+   closed=true;clearTimeout(timer);local.destroy();online(null,v,attempt+1);return
+  }
+  fail(e.type==='peer-unavailable'?'Sala não encontrada. Confira o número com quem criou a sala.':null)
+ })
  function attach(ch){
- if(v!==version||conn){ch.close();return}
+ if(stale()){ch.close();return}
+ if(conn){
+  ch.on('error',()=>{})
+  ch.on('open',()=>{ch.send({full:true});setTimeout(()=>ch.close(),750)})
+  return
+ }
  conn=ch
  ch.on('open',()=>{
- if(v!==version)return
- if(host){conn.send({type,protocol:7,series,first,starter,hostColor:me});joined()}
+ if(stale())return
+ if(host){conn.send({type,protocol:8,series,first,starter,hostColor:me});joined()}
  })
- function joined(){ready=true;note('Conectado. Você joga de '+names[me]+'.');$('url').hidden=$('copy').hidden=true;render()}
+ function joined(){
+ clearTimeout(timer);ready=true;$('match').classList.remove('waiting')
+ $('roomNumber').textContent=code;$('roomRow').hidden=false;$('copy').hidden=true
+ note('Conectado. Você joga de '+names[me]+'.');render()
+ }
  ch.on('data',d=>{
- if(v!==version||!d)return
- if(!host&&!ready&&d.protocol!==7){note("Versões diferentes. Atualizem as duas páginas.");return}
+ if(stale()||!d)return
+ if(!host&&!ready&&d.full)return fail('Sala cheia. Já há dois jogadores nessa partida.')
+ if(!host&&!ready&&d.protocol!==8){note("Versões diferentes. Atualizem as duas páginas.");return}
  if(!host&&!ready&&Number.isInteger(d.type)&&d.type>=0&&d.type<4&&[1,2].includes(d.hostColor)&&[1,2].includes(d.starter)&&[0,1,2].includes(d.first)){
   type=d.type;me=3-d.hostColor;series=!!d.series;first=d.first
   $('map').selectedIndex=type;$('format').selectedIndex=+series;$('first').selectedIndex=first;$('color').selectedIndex=me-1
@@ -205,16 +253,15 @@ async function online(room,v){
  })
  ch.on('close',fail);ch.on('error',fail)
  }
- peer.on('connection',ch=>host?attach(ch):ch.close())
- peer.on('open',id=>{
- if(v!==version)return
- if(!host)return attach(peer.connect(room,{reliable:true}))
- $('url').value=location.href.split('#')[0]+'#sala='+id
- $('url').hidden=$('copy').hidden=false;note(location.protocol==='file:'?'Link local. Para outro aparelho, abra a versão publicada.':'Compartilhe o convite e mantenha esta aba aberta. Você joga de '+names[me]+'.')
+ local.on('connection',ch=>host?attach(ch):ch.close())
+ local.on('open',()=>{
+ if(stale())return
+ if(!host)return attach(local.connect(address,{reliable:true}))
+ clearTimeout(timer)
+ $('roomNumber').textContent=code;$('roomRow').hidden=false
+ note('Passe estes quatro dígitos ao adversário e mantenha a aba aberta. Aguardando jogador…')
  })
 }
-const room=new URLSearchParams(location.hash.slice(1)).get('sala')
-if(room)$('mode').selectedIndex=2
 function chooseMap(t){
  $('map').selectedIndex=t
  $('desc').textContent=['Quatro casas por lado. Complete uma linha, coluna ou diagonal.','As quatro pontas estendem duas linhas e duas colunas.','Cinco linhas de quatro casas, deslocadas em degraus.','A Joia fixa no centro vale para os dois jogadores. O empuxo salta a Joia.'][t]
@@ -232,5 +279,5 @@ $('exit').onclick=()=>{
  window.history.replaceState(null,'',location.pathname)
  chooseMap(type);options();window.scrollTo(0,0)
 }
-options();chooseMap(at('map'));if(room)start(room)
+options();chooseMap(at('map'));
 

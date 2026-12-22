@@ -19,3 +19,16 @@ button[aria-pressed=true]{background:#174b42;color:white;border-color:#174b42;bo
 #scoreboard{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;padding:9px 12px;border-radius:12px;background:#e6e9da;margin-bottom:9px;font-size:13px}
 #score{color:#9a3515}#formatInfo{font-size:13px}#menu .settings{margin-top:8px}
 @media(max-width:740px){#scoreboard{font-size:12px}#score:not(:empty){order:3;flex-basis:100%;text-align:center}.players div{font-size:11px;gap:4px}}
+
+#roomChoice,#roomRow{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+#roomChoice button{flex:1;font-size:14px;padding:10px 2px}
+#roomInput span{display:block;font-weight:400;font-size:13px}
+#code,#roomNumber{font:bold 30px monospace;letter-spacing:.18em;text-align:center;color:#164740}
+#code{width:100%;padding:14px;border:1px solid #879f93;border-radius:12px;margin:6px 0}
+#roomNumber{flex:1;user-select:all}#copy{font-size:13px;padding:7px}
+#net{margin-bottom:12px}#notice{margin:0}#retry{margin-top:8px}
+#start:disabled{opacity:.5;cursor:default}
+#menu.joining{justify-content:center}#menu.joining section{display:none}#menu.joining aside{width:min(100%,400px);margin:16px auto}
+#match.waiting{justify-content:center}#match.waiting section,#match.waiting .status,#match.waiting aside>.settings:last-child{display:none}
+#match.waiting aside{width:min(100%,430px);margin:6vh auto}
+#match.waiting #net{padding:28px}#match.waiting #roomNumber{font-size:clamp(28px,6vw,46px)}

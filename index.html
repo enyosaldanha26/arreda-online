@@ -1,14 +1,16 @@
 <!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ARREDA! • Jogo de estratégia</title>
-<link rel="stylesheet" href="estilo.css?v=7">
+<link rel="stylesheet" href="estilo.css?v=8">
 <header><div class="logo">ARREDA<span>!</span></div><div><button id="exit" hidden>← Sair</button> <button id="help">Como jogar　?</button></div></header>
 <main id="menu"><section><small>Nova partida</small><h1>Escolha o tabuleiro</h1>
 <div id="maps"></div>
 <p id="desc"></p></section>
 <aside class="settings"><h2>Como quer jogar?</h2><label hidden>Tabuleiro<select id="map"><option>Quadrado</option><option>Catavento</option><option>Escadaria</option><option selected>Diamante</option></select></label>
+<label>Modo de jogo<select id="mode"><option>Contra o bot</option><option>Duas pessoas aqui</option><option>Online por sala</option></select></label>
+<div id="roomChoice" hidden><button id="hostTab" aria-pressed="true">Criar sala</button><button id="joinTab" aria-pressed="false">Entrar na sala</button></div>
+<label id="roomInput" hidden>Número da sala<input id="code" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="0000" autocomplete="off"><span>O anfitrião escolhe o mapa e o formato.</span></label>
 <label>Formato<select id="format"><option>Partida rápida</option><option>Melhor de 3</option></select></label>
-<label>Modo de jogo<select id="mode"><option>Contra o bot</option><option>Duas pessoas aqui</option><option>Online por convite</option></select></label>
 <div id="options"><label>Dificuldade<select id="level"><option>Fácil</option><option selected>Médio</option><option>Difícil</option><option>Especialista</option></select></label>
 <label><span id="colorLabel">Sua cor</span><select id="color"><option>Cinza</option><option>Laranja</option></select></label></div>
 <label>Quem começa?<select id="first"><option>Sorteio automático</option><option>Cinza</option><option>Laranja</option></select></label>
@@ -17,8 +19,8 @@
 <button id="start">Jogar agora　→</button></aside></main><main id="match" hidden><section><div class="top"><div><small id="kind"></small><h1 id="title"></h1></div><div class="meter" aria-live="polite"><strong id="counter"></strong><div id="repeat"></div><div id="dots"></div></div></div>
 <div id="scoreboard"><span id="round"></span><strong id="score"></strong><span id="starter"></span></div><div id="table"><svg viewBox="-1 -1 9 9" id="board" aria-label="Tabuleiro"></svg></div>
 <div class="players"><div id="gray"><i></i><span></span></div><div id="orange"><i></i><span></span></div></div></section>
-<aside><div class="status"><small id="phase"></small><h2 id="status"></h2><div id="hint"></div><button id="again" hidden>Jogar novamente</button></div>
-<div class="settings"><small>Marcador UAI</small><p id="lock"></p><small>Empate por repetição</small><p id="pair"></p><div id="net"  hidden><p id="notice"></p><input readonly id="url" hidden><button id="copy" hidden>Copiar convite</button></div>
+<aside><div class="settings" id="net" hidden><div id="roomRow" hidden><small>Sala</small><strong id="roomNumber"></strong><button id="copy">Copiar</button></div><p id="notice" role="status"></p><button id="retry" hidden>Voltar ao menu</button></div><div class="status"><small id="phase"></small><h2 id="status"></h2><div id="hint"></div><button id="again" hidden>Jogar novamente</button></div>
+<div class="settings"><small>Marcador UAI</small><p id="lock"></p><small>Empate por repetição</small><p id="pair"></p>
 </div></aside></main>
 <dialog id="rules"><button id="close">Fechar ×</button><h2>Como jogar</h2>
 <p>Escolha a cor e decida quem começa ou use o sorteio automático. Em cada turno, faça uma ação.</p><p><b>Melhor de 3.</b> Vence quem conseguir duas vitórias. A cada partida, alternem quem começa e mantenham as cores. Empates não pontuam. Se ninguém chegar a duas vitórias em cinco partidas, vence quem estiver à frente. Se o placar estiver igual, a série empata.</p><p><b>Põe a Peça.</b> Toque em qualquer casa vazia. O UAI permanece no lugar.</p>
@@ -26,6 +28,6 @@
 <p><b>UAI.</b> O marcador bloqueia os dois sentidos daquele eixo até outro Arreda. O empuxo perpendicular continua permitido. Os pequenos X nas pontas indicam entradas permanentemente fechadas.</p>
 <p><b>Diamante.</b> A Joia fixa no centro conta para as duas cores. Não se coloca peça ali. O empuxo salta a Joia.</p>
 <p><b>Vitória.</b> Complete uma linha, coluna ou diagonal inteira de pelo menos quatro casas. Se só o rival completar, ele vence. Se ambos completarem, vence quem arredou. </p><p><b>Empate por repetição.</b> Dois Arredas consecutivos formam um par. Se os dois jogadores repetirem os mesmos eixos na mesma ordem por três pares seguidos, a partida empata. Vale entrar por qualquer ponta, mesmo que as peças mudem. Uma colocação simples zera o contador. <strong>Se o lance que completa o terceiro par também definir um vencedor, a vitória prevalece sobre o empate.</strong></p>
-<p><b>Online.</b> Crie um convite e mantenha a aba aberta. A primeira pessoa com o link recebe a outra cor. A partida usa conexão direta entre navegadores via PeerJS. Algumas redes impedem a conexão. Ao sair, a sala é encerrada.</p></dialog>
-<script src="motor.js?v=7"></script><script src="jogo.js?v=7"></script></html>
+<p><b>Online.</b> Selecione Criar sala e compartilhe os quatro dígitos com seu adversário. Mantenha a aba aberta. A primeira pessoa que usar o número em Entrar na sala recebe a outra cor. A partida usa conexão direta entre navegadores via PeerJS. Algumas redes impedem a conexão. Ao sair, a sala é encerrada.</p></dialog>
+<script src="motor.js?v=8"></script><script src="jogo.js?v=8"></script></html>
 
